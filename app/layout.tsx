@@ -3,6 +3,7 @@ import { Manrope } from "next/font/google";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { RastreadorCliques } from "@/components/analytics/RastreadorCliques";
 import { AvisoCookies } from "@/components/cookies/AvisoCookies";
+import { AvisoSabado } from "@/components/loja/AvisoSabado";
 import { SincronizarCarrinho } from "@/components/carrinho/SincronizarCarrinho";
 import { DadosEstruturados } from "@/components/DadosEstruturados";
 import { Encerramento } from "@/components/Encerramento";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SincronizarCarrinho />
         <RastreadorCliques />
         <AvisoCookies />
+        <AvisoSabado />
         <GoogleAnalytics />
       </body>
     </html>
