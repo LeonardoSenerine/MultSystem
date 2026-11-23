@@ -45,3 +45,6 @@ next-env.d.ts
 /.claude/
 /images*.jfif
 # capturas de tela de conferencia, ferramentas do editor e imagens soltas de referencia (nao fazem parte do site)
+
+# Ambiente de teste local (backend copiado + pedidos de teste)
+/.teste-local/

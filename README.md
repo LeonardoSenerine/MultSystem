@@ -78,6 +78,22 @@ Variáveis (só servidor; veja `.env.example`):
 
 Sem `PEDIDOS_API_URL`/`PEDIDOS_API_TOKEN`, a rota responde 503 e o carrinho avisa para finalizar pelo WhatsApp.
 
+### Ambiente de teste local
+
+No CMD, na pasta do projeto:
+
+```
+teste-local              sobe o backend de pedidos (8080) e o site (3000) e abre o painel
+teste-local -Exemplos    apaga os pedidos de teste e cria 6 de exemplo (um em cada estado)
+teste-local -Limpar      apaga os pedidos de teste
+teste-local -Parar       fecha o backend e o site de teste
+```
+
+- O backend roda numa cópia em `.teste-local/backend` (fora do git). A cada execução o código de `Backend Multsystems\src` é copiado de novo, então o teste usa sempre a versão atual. Nada é instalado nem gravado na pasta do backend que vai para a Discloud.
+- Os pedidos de teste ficam em `.teste-local/dados/pedidos.json`.
+- Usa as variáveis de desenvolvimento do `.env.local` (`PEDIDOS_API_URL=http://localhost:8080`, `PEDIDOS_API_TOKEN`, `PAINEL_SENHA`, `PAINEL_SEGREDO`).
+- `scripts/pedidos-exemplo.mjs` só aceita backend local (`http://localhost`).
+
 ## Busca com sugestões ao vivo
 
 `BuscaComSugestoes` (usada na faixa de busca do topo e na página 404): a partir de 2 letras mostra até 8 produtos (foto, nome, categoria e preço) com espera de 180 ms, navegação por setas/Enter/Esc e "Ver os N resultados". Sem resultado, oferece "Pedir por encomenda". A rota `GET /api/busca` põe na frente os produtos cujo nome COMEÇA com o termo (notebooks antes de suportes para notebook). Sem JavaScript, o campo continua sendo um formulário para `/produtos?q=`. No catálogo, a busca continua filtrando a grade enquanto se digita.
