@@ -61,6 +61,23 @@ Atenção: mensagem iniciada pela loja fora da janela de 24 h do WhatsApp precis
 - Nova página `/como-comprar` (passo a passo, pagamento, entrega, troca e garantia, perguntas). **Confirmado pelo cliente em 17/11/2026:** cartão em até 3x sem juros; valor do frete e prazos de entrega a combinar com o vendedor (e o prazo do conserto, com o técnico). TODO: confirmar a política de troca e se o valor no cartão é o do PIX (o site não afirma isso).
 - Avaliações: o bloco leva ao Google (link enviado pelo cliente, em `src/data/contato.ts`; trocar pelo link direto do Perfil da Empresa) e ao Mercado Livre, até haver depoimentos reais para mostrar no site.
 
+## Retirada na loja (pedido pelo site + painel)
+
+Plano e decisões do cliente em `docs/plano-retirada.md`. No carrinho, "Retirar na loja" cria um pedido (`POST /api/retirada`, que chama o backend da Discloud, `/api/pedidos`) e mostra o código `R-xxxx`, o aviso conforme dia e hora (`src/lib/retirada.ts`, horário de Brasília, seg a sex 8h às 17h30) e o link `/pedido/[id]`. A loja trabalha em `/painel` (senha única, cookie assinado de 12 h; `proxy.ts` redireciona quem não está logado): Confirmar, Pronto, Retirado e Cancelar abrem o WhatsApp do cliente com a mensagem escrita; não há envio automático. Pagamento só na loja. Feriados: `FERIADOS` em `src/lib/retirada.ts` (lista vazia por enquanto).
+
+Variáveis (só servidor; veja `.env.example`):
+
+| Onde | Variável | Valor |
+|---|---|---|
+| Vercel | `PEDIDOS_API_URL` | endereço do backend (Discloud), sem barra no fim |
+| Vercel | `PEDIDOS_API_TOKEN` | o mesmo valor de `SITE_API_TOKEN` do backend |
+| Vercel | `PAINEL_SENHA` | senha da loja para o `/painel` |
+| Vercel | `PAINEL_SEGREDO` | texto longo e aleatório que assina o cookie |
+| Discloud | `SITE_API_TOKEN` | texto longo e aleatório (obrigatória em produção) |
+| Discloud | `PEDIDOS_PATH` | arquivo JSON dos pedidos (padrão `./dados/pedidos.json`) |
+
+Sem `PEDIDOS_API_URL`/`PEDIDOS_API_TOKEN`, a rota responde 503 e o carrinho avisa para finalizar pelo WhatsApp.
+
 ## Busca com sugestões ao vivo
 
 `BuscaComSugestoes` (usada na faixa de busca do topo e na página 404): a partir de 2 letras mostra até 8 produtos (foto, nome, categoria e preço) com espera de 180 ms, navegação por setas/Enter/Esc e "Ver os N resultados". Sem resultado, oferece "Pedir por encomenda". A rota `GET /api/busca` põe na frente os produtos cujo nome COMEÇA com o termo (notebooks antes de suportes para notebook). Sem JavaScript, o campo continua sendo um formulário para `/produtos?q=`. No catálogo, a busca continua filtrando a grade enquanto se digita.

@@ -38,7 +38,7 @@ export function SincronizarCarrinho() {
 }
 
 /** Avisa o servidor que o cliente fechou o pedido (WhatsApp ou orçamento): o lembrete de carrinho parado é cancelado. */
-export function avisarCarrinhoFinalizado(cadastro: Cadastro | null, via: "whatsapp" | "orcamento") {
+export function avisarCarrinhoFinalizado(cadastro: Cadastro | null, via: "whatsapp" | "orcamento" | "retirada") {
   if (!cadastro) return;
   const itens = itensDoCarrinho();
   fetch("/api/carrinho", {

@@ -8,6 +8,8 @@ import { ControleCarrinho } from "@/components/carrinho/ControleCarrinho";
 import { FotoProduto } from "@/components/catalogo/FotoProduto";
 import { WhatsAppIcon } from "@/components/icones-marca";
 import { ContatoCarrinho } from "@/components/carrinho/ContatoCarrinho";
+import { RetirarNaLoja, type PedidoFeito } from "@/components/carrinho/RetirarNaLoja";
+import { SucessoRetirada } from "@/components/carrinho/SucessoRetirada";
 import { ListasSalvas } from "@/components/carrinho/ListasSalvas";
 import { SalvarLista } from "@/components/carrinho/SalvarLista";
 import { avisarCarrinhoFinalizado } from "@/components/carrinho/SincronizarCarrinho";
@@ -70,6 +72,7 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const favoritos = useFavoritos();
   const cadastro = useCadastro();
   const [mudouPreco, setMudouPreco] = useState(false);
+  const [pedidoFeito, setPedidoFeito] = useState<PedidoFeito | null>(null);
   const { ref: listaRef, saindo, remover } = useListaAnimada<HTMLUListElement>(itens.length);
 
   useAtualizarPrecos(
@@ -83,6 +86,9 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const total = totalDoCarrinho(itens);
   const unidades = unidadesNoCarrinho(itens);
   const hidratado = useHidratado();
+
+  // Pedido de retirada enviado: o carrinho já foi esvaziado, e a tela de sucesso toma o lugar da lista.
+  if (pedidoFeito) return <SucessoRetirada pedido={pedidoFeito} />;
 
   if (!hidratado) return <div aria-busy="true" aria-label="Carregando" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />;
 
@@ -257,6 +263,7 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
         )}
 
         <div className="mt-5 grid gap-3">
+          <RetirarNaLoja itens={itens} aoConcluir={setPedidoFeito} />
           <a
             href={whatsappHref}
             target="_blank"

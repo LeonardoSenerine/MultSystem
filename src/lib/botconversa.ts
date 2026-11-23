@@ -17,7 +17,8 @@ export type TipoEvento =
   | "carrinho"
   | "carrinho_finalizado"
   | "favoritos"
-  | "promocoes";
+  | "promocoes"
+  | "retirada";
 
 export type EventoLead = {
   tipo: TipoEvento;

@@ -32,7 +32,12 @@ const blocos = [
   },
   {
     titulo: "Entrega e retirada",
-    itens: ["Retirada na loja, em Itatiba, sem custo.", "Entrega em Itatiba e região, e envio para todo o Brasil.", "Valor do frete e prazo: combinados com o vendedor antes de pagar."],
+    itens: [
+      "Retirada na loja, em Itatiba, sem custo.",
+      "Pedido de retirada pelo site: você reserva no carrinho, confirmamos pelo WhatsApp e avisamos quando estiver pronto. Pagamento na loja, na retirada, de segunda a sexta, das 8h às 17h30.",
+      "Entrega em Itatiba e região, e envio para todo o Brasil.",
+      "Valor do frete e prazo: combinados com o vendedor antes de pagar.",
+    ],
   },
   {
     titulo: "Troca e garantia",
