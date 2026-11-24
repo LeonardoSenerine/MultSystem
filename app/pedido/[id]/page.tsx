@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MapPin } from "lucide-react";
+import { CalendarDays, Clock, MapPin, type LucideIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -15,7 +15,41 @@ import { EtiquetaEtapa } from "@/components/pedido/EtiquetaEtapa";
 import { getContato } from "@/lib/dados";
 import { formatarPreco } from "@/lib/formato";
 import { ErroPedidosApi, buscarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
-import { ETAPAS, FAIXA_RETIRADA, avisoDoPedido, rotulosDaData, type Pedido } from "@/lib/retirada";
+import { ETAPAS, FAIXA_RETIRADA, avisoDoPedido, rotulosDaData, situacaoDaRetirada, type Pedido } from "@/lib/retirada";
+
+/** Quadro de informação do cartão de estado: todos com o mesmo tamanho, margem, ícone e tipografia. */
+function Quadro({ icone: Icone, titulo, texto, papel }: { icone: LucideIcon; titulo: string; texto: string; papel?: "status" }) {
+  return (
+    <div role={papel} className="flex items-start gap-3 rounded-btn bg-tint px-4 py-3">
+      <Icone aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
+      <div className="min-w-0">
+        <p className="text-small font-bold text-ink">{titulo}</p>
+        <p className="mt-0.5 text-body text-ink">{texto}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Destaque do dia de retirada no cartão do cliente. Se a data marcada já passou, não mostra uma data velha:
+ * pronto → "já pode retirar"; ainda em separação → a loja combina a nova data. (A página é dinâmica: `new Date()` é o agora.)
+ */
+function textoDaRetirada(pedido: Pedido, horario: string): string {
+  if (!pedido.retirada) return "Dia não informado";
+  const { rotuloLongo } = rotulosDaData(pedido.retirada.data);
+  switch (situacaoDaRetirada(pedido.retirada.data, new Date())) {
+    case "hoje":
+      return `Retire hoje, ${rotuloLongo} · ${horario}`;
+    case "amanha":
+      return `Retire amanhã, ${rotuloLongo} · ${horario}`;
+    case "atrasado":
+      return pedido.status === "pronto"
+        ? `Já pode retirar, no horário da loja · ${horario}`
+        : `A retirada estava marcada para ${rotuloLongo}. A loja combina a nova data com você pelo WhatsApp.`;
+    default:
+      return `Retire na ${rotuloLongo} · ${horario}`;
+  }
+}
 
 export const metadata: Metadata = {
   title: "Acompanhar pedido",
@@ -105,23 +139,18 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
               </div>
             </div>
 
-            {/* No computador, o texto fica alinhado à mesma margem do título (depois do ícone); no celular usa a largura toda. */}
-            <div className="md:pl-20">
+            {/* Tudo na mesma margem e na mesma largura: a frase e, embaixo, quadros iguais (ícone + título + texto). */}
+            <div className="grid gap-3">
               <p className="text-body text-ink">{etapa.frase}</p>
-              {cancelado && pedido.motivoCancelamento && <p className="mt-2 text-body text-ink [overflow-wrap:anywhere]">Motivo: {pedido.motivoCancelamento}</p>}
+              {cancelado && pedido.motivoCancelamento && <p className="text-body text-ink [overflow-wrap:anywhere]">Motivo: {pedido.motivoCancelamento}</p>}
 
               {!cancelado && pedido.status !== "retirado" && (
-                <p className="mt-3 rounded-btn bg-tint px-4 py-3 text-body font-extrabold text-ink">
-                  {pedido.retirada ? `Retire na ${rotulosDaData(pedido.retirada.data).rotuloLongo} · ${horario}` : "Dia não informado"}
-                </p>
+                <Quadro icone={CalendarDays} titulo="Dia da retirada" texto={textoDaRetirada(pedido, horario)} />
               )}
+              {/* O aviso de dia e hora só aparece quando traz algo novo (pedido fora do horário ou no fim de semana);
+                  dentro do horário ele repetiria a frase da etapa. */}
+              {aviso && aviso.tipo !== "horario" && <Quadro icone={Clock} titulo={aviso.titulo} texto={aviso.texto} papel="status" />}
             </div>
-            {aviso && (
-              <div role="status" className="mt-3 rounded-btn bg-tint px-4 py-3">
-                <p className="text-small font-bold text-ink">{aviso.titulo}</p>
-                <p className="mt-1 text-small text-ink">{aviso.texto}</p>
-              </div>
-            )}
 
             <div className="mt-5 border-t border-line pt-5">
               <LinhaDoTempo pedido={pedido} />
@@ -172,7 +201,7 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
           </p>
           <p className="mt-2 text-small text-muted">Retirada de segunda a sexta, {FAIXA_RETIRADA}.</p>
           <div className="mt-5 grid gap-3">
-            <Button href={contato.mapsUrl} variante="contorno" larguraTotal>
+            <Button href={contato.mapsUrl} variante="contorno" tamanho="lg" larguraTotal>
               Como chegar
             </Button>
             {/* No celular, "Falar com a loja" fica na barra fixa do rodapé. */}

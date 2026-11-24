@@ -77,6 +77,8 @@ New-Item -ItemType Directory -Force $backendTeste, $dados | Out-Null
 
 if ($Limpar -or $Exemplos) {
   if (Test-Path $arquivoPedidos) { Remove-Item $arquivoPedidos -Force }
+  # Sobra de versões antigas deste script, que gravavam "pedidos.json " (com espaço no fim).
+  cmd /c "del /f /q `"\\?\$arquivoPedidos `"" 2>$null | Out-Null
   Escrever "Pedidos de teste apagados." "Yellow"
 }
 
@@ -100,15 +102,17 @@ PararPorta 3000
 
 # Variáveis só deste backend de teste (não usam nem alteram o .env do backend real).
 $csv = Join-Path $backendOrigem "produtos.csv"
+# `set "NOME=valor"` com aspas: sem elas, o CMD grava o espaço antes do && no fim do valor
+# (era assim que o arquivo de pedidos virava "pedidos.json " e o -Limpar não o achava).
 $varsBackend = @(
-  "set NODE_ENV=development",
-  "set PORT=8080",
-  "set SITE_API_TOKEN=$token",
-  "set PEDIDOS_PATH=$arquivoPedidos",
-  "set CSV_PATH=$csv",
-  "set BACKUP_DIR=$(Join-Path $teste 'backups')",
-  "set UPLOADS_DIR=$(Join-Path $teste 'uploads')",
-  "set PATH=$node;%PATH%"
+  "set `"NODE_ENV=development`"",
+  "set `"PORT=8080`"",
+  "set `"SITE_API_TOKEN=$token`"",
+  "set `"PEDIDOS_PATH=$arquivoPedidos`"",
+  "set `"CSV_PATH=$csv`"",
+  "set `"BACKUP_DIR=$(Join-Path $teste 'backups')`"",
+  "set `"UPLOADS_DIR=$(Join-Path $teste 'uploads')`"",
+  "set `"PATH=$node;%PATH%`""
 ) -join " && "
 Escrever "Subindo o backend de teste (porta 8080)..."
 Start-Process cmd.exe -ArgumentList "/k title Backend de teste (8080) && $varsBackend && cd /d `"$backendTeste`" && node --import tsx src/index.ts" -WorkingDirectory $backendTeste
@@ -124,7 +128,7 @@ if ($Exemplos) {
 
 # ---------- Site ----------
 Escrever "Subindo o site (porta 3000)..."
-Start-Process cmd.exe -ArgumentList "/k title Site de teste (3000) && set PATH=$node;%PATH% && cd /d `"$site`" && node node_modules/next/dist/bin/next dev --port 3000" -WorkingDirectory $site
+Start-Process cmd.exe -ArgumentList "/k title Site de teste (3000) && set `"PATH=$node;%PATH%`" && cd /d `"$site`" && node node_modules/next/dist/bin/next dev --port 3000" -WorkingDirectory $site
 if (-not (EsperarPorta 3000 90)) { throw "O site não subiu. Veja a janela 'Site de teste'." }
 try { Invoke-WebRequest "http://localhost:3000/painel/login" -UseBasicParsing -TimeoutSec 120 | Out-Null } catch {}
 

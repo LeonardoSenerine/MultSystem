@@ -46,17 +46,18 @@ export function SucessoRetirada({ pedido, whatsapp }: { pedido: PedidoFeito; wha
       </div>
       <p className="mt-4 text-body text-muted">Pagamento na loja, na retirada. Preços e estoque são confirmados pela loja.</p>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      {/* Três botões do mesmo tamanho: empilhados no celular e em 3 colunas iguais a partir do tablet. */}
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <Link
           href={`/pedido/${pedido.id}`}
-          className="inline-flex min-h-13 w-full items-center justify-center rounded-btn bg-brand px-6 text-body font-bold text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98] sm:w-auto"
+          className="inline-flex min-h-13 w-full items-center justify-center rounded-btn bg-brand px-4 text-body font-bold whitespace-nowrap text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98]"
         >
           Acompanhar pedido
         </Link>
-        <BotaoContatoPedido whatsapp={whatsapp} codigo={pedido.codigo} status="aguardando" className="w-full sm:w-auto" />
+        <BotaoContatoPedido whatsapp={whatsapp} codigo={pedido.codigo} status="aguardando" className="w-full px-4" />
         <Link
           href="/produtos"
-          className="inline-flex min-h-13 w-full items-center justify-center rounded-btn border border-line px-6 text-body font-bold text-ink transition-colors hover:border-brand hover:text-brand sm:w-auto"
+          className="inline-flex min-h-13 w-full items-center justify-center rounded-btn border border-line px-4 text-body font-bold whitespace-nowrap text-ink transition-colors hover:border-brand hover:text-brand"
         >
           Continuar comprando
         </Link>

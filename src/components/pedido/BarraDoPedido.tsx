@@ -30,7 +30,8 @@ export function BarraDoPedido({ whatsapp, codigo, status, podeEditar }: { whatsa
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 pt-3 shadow-[0_-8px_24px_rgb(28_47_92/0.10)] md:hidden"
       style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
     >
-      <div className="flex gap-3">
+      {/* Dois botões: colunas iguais, mesma altura e mesmo tamanho de ícone. Com um só, ele ocupa a largura toda. */}
+      <div className={`grid gap-3 ${podeEditar ? "grid-cols-2" : "grid-cols-1"}`}>
         <a
           href={whatsappLink(whatsapp, `Olá! Quero falar sobre o meu pedido de retirada ${codigo}.`)}
           target="_blank"
@@ -47,7 +48,7 @@ export function BarraDoPedido({ whatsapp, codigo, status, podeEditar }: { whatsa
             onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_EDICAO))}
             className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-btn border border-brand px-3 text-[14px] leading-5 whitespace-nowrap font-bold text-brand transition-[background-color,transform] active:scale-[0.98]"
           >
-            <Pencil aria-hidden className="size-4 shrink-0" />
+            <Pencil aria-hidden className="size-5 shrink-0" />
             Alterar pedido
           </button>
         )}

@@ -15,10 +15,11 @@ export function BotaoContatoPedido({ whatsapp, codigo, status, className = "" }:
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => evento("contato_pedido", { codigo, status }, true)}
-      className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-btn bg-whatsapp px-6 text-body font-bold text-ink transition-[background-color,transform] hover:bg-[#1fbe5a] active:scale-[0.98] ${className}`}
+      // Mesma altura (52 px) dos outros botões grandes ao lado; texto curto numa linha só (o código do pedido já vai na mensagem).
+      className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-btn bg-whatsapp px-6 text-body font-bold whitespace-nowrap text-ink transition-[background-color,transform] hover:bg-[#1fbe5a] active:scale-[0.98] ${className}`}
     >
-      <WhatsAppIcon className="size-5" />
-      Falar com a loja sobre este pedido
+      <WhatsAppIcon className="size-5 shrink-0" />
+      Falar com a loja
     </a>
   );
 }
