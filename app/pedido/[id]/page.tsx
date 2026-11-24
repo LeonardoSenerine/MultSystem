@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { Check, MapPin, X } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Button } from "@/components/Button";
-import { WhatsAppIcon } from "@/components/icones-marca";
 import { Migalhas } from "@/components/Migalhas";
+import { AtualizarSozinho } from "@/components/painel/AtualizarSozinho";
+import { BarraDoPedido } from "@/components/pedido/BarraDoPedido";
+import { BotaoContatoPedido } from "@/components/pedido/BotaoContatoPedido";
+import { CopiarCodigo } from "@/components/pedido/CopiarCodigo";
+import { LinhaDoTempo } from "@/components/pedido/LinhaDoTempo";
+import { EditarPedido } from "@/components/pedido/EditarPedido";
+import { EtiquetaEtapa } from "@/components/pedido/EtiquetaEtapa";
 import { getContato } from "@/lib/dados";
 import { formatarPreco } from "@/lib/formato";
 import { ErroPedidosApi, buscarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
-import { ROTULO_STATUS, avisoDoPedido, type Pedido, type StatusPedido } from "@/lib/retirada";
-import { whatsappLink } from "@/lib/whatsapp";
+import { ETAPAS, FAIXA_RETIRADA, avisoDoPedido, rotulosDaData, type Pedido } from "@/lib/retirada";
 
 export const metadata: Metadata = {
   title: "Acompanhar pedido",
@@ -21,57 +26,31 @@ export const metadata: Metadata = {
 // cabeçalho do site (que lê o endereço) espera o pedido do usuário. É uma página dinâmica de propósito.
 export const instant = false;
 
-/** Os quatro passos do pedido, na ordem. O cancelado sai da linha e aparece como aviso. */
-const ETAPAS: { status: StatusPedido; rotulo: string }[] = [
-  { status: "aguardando", rotulo: "Pedido recebido" },
-  { status: "confirmado", rotulo: ROTULO_STATUS.confirmado },
-  { status: "pronto", rotulo: ROTULO_STATUS.pronto },
-  { status: "retirado", rotulo: ROTULO_STATUS.retirado },
-];
-
 const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-
-const FRASE_DO_ESTADO: Record<StatusPedido, string> = {
-  aguardando: "Estamos conferindo o estoque. Avisamos pelo WhatsApp assim que o pedido for confirmado.",
-  confirmado: "Seu pedido foi confirmado e já estamos separando. Avisamos pelo WhatsApp quando estiver pronto para retirar.",
-  pronto: "Seu pedido está pronto. Pode vir retirar na loja, no horário de funcionamento. O pagamento é feito na retirada.",
-  retirado: "Pedido retirado. Obrigado pela compra!",
-  cancelado: "Não foi possível atender este pedido.",
-};
-
-function Linha({ pedido }: { pedido: Pedido }) {
-  const indice = ETAPAS.findIndex((e) => e.status === pedido.status);
+/** "Ver histórico": abre e fecha; lista cada etapa com o horário e também as edições do pedido. */
+function Historico({ pedido }: { pedido: Pedido }) {
   return (
-    <ol aria-label="Andamento do pedido" className="grid gap-0">
-      {ETAPAS.map((etapa, n) => {
-        const feito = indice >= 0 && n < indice;
-        const atual = n === indice;
-        const registro = pedido.historico.find((h) => h.status === etapa.status);
-        return (
-          <li key={etapa.status} aria-current={atual ? "step" : undefined} className="relative flex gap-4 pb-6 last:pb-0">
-            {n < ETAPAS.length - 1 && <span aria-hidden className={`absolute top-8 left-4 -ml-px h-[calc(100%-2rem)] w-0.5 ${feito ? "bg-brand" : "bg-line"}`} />}
-            <span
-              aria-hidden
-              className={`relative grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-bold ${
-                atual ? "bg-brand text-white ring-4 ring-brand/20" : feito ? "bg-brand text-white" : "bg-tint text-muted ring-1 ring-line"
-              }`}
-            >
-              {feito ? <Check className="size-4" strokeWidth={3} /> : n + 1}
-            </span>
-            <div className="min-w-0 pt-1">
-              <p className={`text-body ${atual ? "font-extrabold text-ink" : feito ? "font-semibold text-ink" : "text-muted"}`}>
-                {etapa.rotulo}
-                {atual && <span className="sr-only"> (etapa atual)</span>}
-              </p>
-              {registro && (feito || atual) && <p className="text-small text-muted">{quando.format(new Date(registro.em))}</p>}
-            </div>
+    <details className="mt-4 text-small text-muted">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold text-brand">Ver histórico</summary>
+      <ol className="grid gap-1.5 pb-1 text-ink">
+        {pedido.historico.map((h, n) => (
+          <li key={n} className="[overflow-wrap:anywhere]">
+            {h.evento === "editado" ? (
+              <>
+                <span className="font-semibold">Pedido alterado {h.por === "loja" ? "pela loja" : "por você"}</span> · {quando.format(new Date(h.em))}
+                {h.resumo ? <span className="block text-muted">{h.resumo}</span> : null}
+              </>
+            ) : (
+              <>
+                <EtiquetaEtapa status={h.status} className="mr-1.5 align-middle" /> {quando.format(new Date(h.em))}
+              </>
+            )}
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </details>
   );
 }
-
 async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
   await connection();
   const { id } = await params;
@@ -96,101 +75,122 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
 
   const aviso = pedido.status === "aguardando" ? avisoDoPedido(new Date(pedido.criadoEm)) : null;
   const cancelado = pedido.status === "cancelado";
+  const emAndamento = pedido.status === "aguardando" || pedido.status === "confirmado" || pedido.status === "pronto";
+  const podeEditar = pedido.status === "aguardando" || pedido.status === "confirmado";
   const unidades = pedido.itens.reduce((s, i) => s + i.quantidade, 0);
+  const etapa = ETAPAS[pedido.status];
+  const Icone = etapa.icone;
+  const horario = FAIXA_RETIRADA.replace(/^das /, "");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-      <div className="grid min-w-0 gap-6">
-        <section aria-labelledby="estado-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:p-8">
-          <p className="text-eyebrow text-brand">Pedido {pedido.codigo}</p>
-          <h2 id="estado-titulo" className="mt-1 text-h2 text-ink">
-            {ROTULO_STATUS[pedido.status]}
-          </h2>
-          <p className="mt-2 text-body text-muted">{FRASE_DO_ESTADO[pedido.status]}</p>
-          {cancelado && pedido.motivoCancelamento && (
-            <p className="mt-2 text-body text-ink [overflow-wrap:anywhere]">Motivo: {pedido.motivoCancelamento}</p>
-          )}
+    <>
+      {/* Com o pedido em andamento, a página se atualiza sozinha a cada 60 s para mostrar a mudança de estado. */}
+      {emAndamento && <AtualizarSozinho />}
 
-          {aviso && (
-            <div role="status" className="mt-5 rounded-btn bg-tint px-4 py-3">
-              <p className="text-small font-bold text-ink">{aviso.titulo}</p>
-              <p className="mt-1 text-small text-ink">{aviso.texto}</p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+        <div className="grid min-w-0 gap-4 lg:gap-6">
+          <section aria-labelledby="estado-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:p-8">
+            <div className="-mx-5 -mt-5 mb-4 flex items-center gap-3 rounded-t-card bg-tint px-5 py-4 md:gap-4 lg:-mx-8 lg:-mt-8 lg:px-8">
+              <span aria-hidden className={`grid size-12 shrink-0 place-items-center rounded-full md:size-16 ${etapa.cor.pilula}`}>
+                <Icone className="size-6 md:size-8" />
+              </span>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-1 text-eyebrow text-muted">
+                  <span>Pedido {pedido.codigo}</span>
+                  <CopiarCodigo codigo={pedido.codigo} className="-my-2" />
+                </p>
+                <h2 id="estado-titulo" className="text-[22px] leading-7 font-extrabold tracking-tight text-balance text-ink min-[380px]:text-[24px] min-[380px]:leading-8 md:text-[28px] md:leading-9">
+                  {etapa.longo}
+                </h2>
+              </div>
             </div>
-          )}
 
-          {!cancelado && (
-            <div className="mt-6 border-t border-line pt-6">
-              <Linha pedido={pedido} />
+            {/* No computador, o texto fica alinhado à mesma margem do título (depois do ícone); no celular usa a largura toda. */}
+            <div className="md:pl-20">
+              <p className="text-body text-ink">{etapa.frase}</p>
+              {cancelado && pedido.motivoCancelamento && <p className="mt-2 text-body text-ink [overflow-wrap:anywhere]">Motivo: {pedido.motivoCancelamento}</p>}
+
+              {!cancelado && pedido.status !== "retirado" && (
+                <p className="mt-3 rounded-btn bg-tint px-4 py-3 text-body font-extrabold text-ink">
+                  {pedido.retirada ? `Retire na ${rotulosDaData(pedido.retirada.data).rotuloLongo} · ${horario}` : "Dia não informado"}
+                </p>
+              )}
             </div>
-          )}
-          {cancelado && (
-            <p className="mt-5 flex items-center gap-2 text-small font-bold text-[#b42318]">
-              <X aria-hidden className="size-4" />
-              Pedido cancelado
+            {aviso && (
+              <div role="status" className="mt-3 rounded-btn bg-tint px-4 py-3">
+                <p className="text-small font-bold text-ink">{aviso.titulo}</p>
+                <p className="mt-1 text-small text-ink">{aviso.texto}</p>
+              </div>
+            )}
+
+            <div className="mt-5 border-t border-line pt-5">
+              <LinhaDoTempo pedido={pedido} />
+              <Historico pedido={pedido} />
+            </div>          </section>
+
+          <section aria-labelledby="itens-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:p-8">
+            <h2 id="itens-titulo" className="text-h3 text-ink">
+              Itens do pedido
+            </h2>
+            <ul className="mt-3 divide-y divide-line border-t border-line">
+              {pedido.itens.map((i) => (
+                <li key={i.codigo} className="flex items-start justify-between gap-4 py-3">
+                  <span className="min-w-0 text-body text-ink">
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{i.nome}</span>
+                    <span className="mt-0.5 block text-small text-muted tabular-nums">
+                      {i.quantidade} × {formatarPreco(i.preco)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-body font-semibold text-ink tabular-nums">{formatarPreco(i.preco * i.quantidade)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+              <span className="text-muted">
+                Total ({unidades} {unidades === 1 ? "unidade" : "unidades"})
+              </span>
+              <span className="text-[24px] leading-8 font-extrabold text-ink tabular-nums">{formatarPreco(pedido.total)}</span>
             </p>
-          )}
-        </section>
+            <p className="mt-2 text-small text-muted">Pagamento na loja, na retirada. Preços e estoque são confirmados pela loja.</p>
 
-        <section aria-labelledby="itens-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:p-8">
-          <h2 id="itens-titulo" className="text-h3 text-ink">
-            Itens do pedido
+            {podeEditar && (
+              <div className="mt-5 border-t border-line pt-5">
+                <EditarPedido pedido={pedido} />
+              </div>
+            )}
+            {pedido.status === "pronto" && <p className="mt-5 border-t border-line pt-5 text-small text-ink">O pedido já está pronto. Para mudar algo, fale com a loja.</p>}
+          </section>
+        </div>
+
+        <aside aria-labelledby="loja-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:sticky lg:top-[104px] lg:p-6">
+          <h2 id="loja-titulo" className="text-h3 text-ink">
+            Onde retirar
           </h2>
-          <ul className="mt-3 divide-y divide-line border-t border-line">
-            {pedido.itens.map((i) => (
-              <li key={i.codigo} className="flex items-start justify-between gap-4 py-3 text-body">
-                <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
-                  <span className="font-bold tabular-nums">{i.quantidade}x</span> {i.nome}
-                </span>
-                <span className="shrink-0 text-muted tabular-nums">{formatarPreco(i.preco * i.quantidade)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
-            <span className="text-muted">
-              Total ({unidades} {unidades === 1 ? "unidade" : "unidades"})
-            </span>
-            <span className="text-[24px] leading-8 font-extrabold text-ink tabular-nums">{formatarPreco(pedido.total)}</span>
+          <p className="mt-3 flex items-start gap-2 text-body text-ink">
+            <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-brand" />
+            {contato.endereco}
           </p>
-          <p className="mt-2 text-small text-muted">Pagamento na loja, na retirada. Preços e estoque são confirmados pela loja.</p>
-        </section>
+          <p className="mt-2 text-small text-muted">Retirada de segunda a sexta, {FAIXA_RETIRADA}.</p>
+          <div className="mt-5 grid gap-3">
+            <Button href={contato.mapsUrl} variante="contorno" larguraTotal>
+              Como chegar
+            </Button>
+            {/* No celular, "Falar com a loja" fica na barra fixa do rodapé. */}
+            <BotaoContatoPedido whatsapp={contato.whatsapp} codigo={pedido.codigo} status={pedido.status} className="w-full max-md:hidden" />
+          </div>
+        </aside>
       </div>
 
-      <aside aria-labelledby="loja-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:sticky lg:top-[104px] lg:p-6">
-        <h2 id="loja-titulo" className="text-h3 text-ink">
-          Onde retirar
-        </h2>
-        <p className="mt-3 flex items-start gap-2 text-body text-ink">
-          <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-brand" />
-          {contato.endereco}
-        </p>
-        <p className="mt-2 text-small text-muted">
-          Retirada de segunda a sexta, das 8h às 17h30.
-        </p>
-        <div className="mt-5 grid gap-3">
-          <Button
-            href={whatsappLink(contato.whatsapp, `Olá! Estou falando sobre o pedido ${pedido.codigo} feito pelo site.`)}
-            variante="whatsapp"
-            tamanho="lg"
-            larguraTotal
-            icone={<WhatsAppIcon className="size-5" />}
-          >
-            Falar com a loja
-          </Button>
-          <Button href={contato.mapsUrl} variante="contorno" larguraTotal>
-            Como chegar
-          </Button>
-        </div>
-      </aside>
-    </div>
+      <BarraDoPedido whatsapp={contato.whatsapp} codigo={pedido.codigo} status={pedido.status} podeEditar={podeEditar} />
+    </>
   );
 }
-
 export default function PedidoPage(props: PageProps<"/pedido/[id]">) {
   return (
     <div className="bg-tint">
       <div className="container-site pt-4 pb-16 lg:pt-6 lg:pb-24">
         <Migalhas itens={[{ nome: "Início", href: "/" }, { nome: "Acompanhar pedido" }]} />
-        <h1 className="mt-1 mb-6 text-[26px] leading-8 font-extrabold tracking-tight text-ink lg:mt-2 lg:mb-8 lg:text-[34px] lg:leading-[42px]">
+        <h1 className="sr-only md:not-sr-only mt-1 mb-6 text-[26px] leading-8 font-extrabold tracking-tight text-ink lg:mt-2 lg:mb-8 lg:text-[34px] lg:leading-[42px]">
           Acompanhar pedido
         </h1>
         <Suspense fallback={<div aria-busy="true" aria-label="Carregando pedido" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />}>

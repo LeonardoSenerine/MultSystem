@@ -19,7 +19,7 @@ import { departamentos } from "@/data/departamentos";
 import { tipoDoDepartamento } from "@/data/orcamento";
 import { codigoDoSlug, getProdutos, nomeDaMarca } from "@/lib/catalogo";
 import { getContato } from "@/lib/dados";
-import { descontoPix, formatarPreco, parcelaEm3x, quebravel } from "@/lib/formato";
+import { descontoPix, formatarPreco, parcelamento, quebravel } from "@/lib/formato";
 import { sugerirComplementares } from "@/lib/sugestoes";
 import { mensagemProduto, whatsappLink } from "@/lib/whatsapp";
 
@@ -150,7 +150,14 @@ async function ProdutoConteudo({ params }: PageProps<"/produto/[slug]">) {
                 {desconto > 0 && <span className="text-body font-bold text-[#00875a]">{desconto}% OFF</span>}
               </p>
               <p className="mt-1 text-small text-muted">
-                ou <strong className="font-bold text-ink">{parcelaEm3x(produto.preco)}</strong> sem juros no cartão. Nota fiscal em toda venda.
+                {parcelamento(produto.preco) ? (
+                  <>
+                    ou <strong className="font-bold text-ink">{parcelamento(produto.preco)}</strong> sem juros no cartão.
+                  </>
+                ) : (
+                  "Pagamento à vista (parcela mínima no cartão: R$ 30)."
+                )}{" "}
+                Nota fiscal em toda venda.
               </p>
               <p className="mt-4 inline-flex items-center gap-2 text-small font-semibold text-[#00875a]">
                 <span aria-hidden className="size-2 rounded-full bg-[#00a86b]" />

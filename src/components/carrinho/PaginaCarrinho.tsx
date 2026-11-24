@@ -28,7 +28,7 @@ import {
   type ItemCarrinho,
 } from "@/lib/carrinho";
 import { alternarFavorito, useFavoritos } from "@/lib/favoritos";
-import { formatarPreco, parcelaEm3x, quebravel } from "@/lib/formato";
+import { formatarPreco, parcelamento, quebravel } from "@/lib/formato";
 import { useHidratado } from "@/lib/loja-local";
 
 /** "Salvar nos favoritos" da linha do carrinho: o coração dá um pulo ao marcar. */
@@ -88,7 +88,7 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const hidratado = useHidratado();
 
   // Pedido de retirada enviado: o carrinho já foi esvaziado, e a tela de sucesso toma o lugar da lista.
-  if (pedidoFeito) return <SucessoRetirada pedido={pedidoFeito} />;
+  if (pedidoFeito) return <SucessoRetirada pedido={pedidoFeito} whatsapp={whatsapp} />;
 
   if (!hidratado) return <div aria-busy="true" aria-label="Carregando" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />;
 
@@ -252,7 +252,13 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
             </dd>
           </div>
           <p className="text-right text-small text-muted">
-            ou <strong className="font-bold text-ink tabular-nums">{parcelaEm3x(total)}</strong> sem juros no cartão
+            {parcelamento(total) ? (
+              <>
+                ou <strong className="font-bold text-ink tabular-nums">{parcelamento(total)}</strong> sem juros no cartão
+              </>
+            ) : (
+              "Pagamento à vista (parcela mínima de R$ 30)"
+            )}
           </p>
         </dl>
 

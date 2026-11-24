@@ -3,7 +3,7 @@ import { BotaoFavorito } from "@/components/carrinho/BotaoFavorito";
 import { ControleCarrinho } from "@/components/carrinho/ControleCarrinho";
 import { FotoProduto } from "@/components/catalogo/FotoProduto";
 import { nomeDaMarca } from "@/lib/catalogo";
-import { descontoPix, formatarPreco, parcelaEm3x, quebravel } from "@/lib/formato";
+import { descontoPix, formatarPreco, parcelamento, quebravel } from "@/lib/formato";
 import type { ProdutoCatalogo } from "@/types";
 
 const tamanhos = "(min-width: 1200px) 230px, (min-width: 1024px) 20vw, (min-width: 640px) 31vw, 50vw";
@@ -64,7 +64,7 @@ export function CardProduto({ produto, preload = false }: { produto: ProdutoCata
             {desconto > 0 && <span className="text-[13px] leading-4 font-bold text-[#00875a]">{desconto}% OFF</span>}
           </p>
           <p className="text-[13px] leading-4 text-muted">
-            ou {parcelaEm3x(produto.preco)} sem juros
+            {parcelamento(produto.preco) ? `ou ${parcelamento(produto.preco)} sem juros` : "Pagamento à vista"}
             {/* O aviso de estoque baixo vai numa linha própria: no mesmo parágrafo ele quebrava no meio ("última / unidade"). */}
             {produto.estoque === 1 ? (
               <span className="mt-0.5 block font-semibold text-ink">Última unidade</span>

@@ -12,7 +12,7 @@ export const perguntasCompra: Pergunta[] = [
   {
     pergunta: "Posso pagar no cartão ou parcelar?",
     resposta:
-      "Pode. No cartão, parcelamos em até 3 vezes sem juros: cada produto mostra o valor da parcela. O vendedor confirma o valor e as parcelas na hora de fechar o pedido, pelo WhatsApp ou na loja. Também aceitamos PIX.",
+      "Pode. No cartão, parcelamos em até 3 vezes sem juros, com parcela mínima de R$ 30 (uma compra de R$ 90 sai em 3x de R$ 30; uma de R$ 80, em 2x de R$ 40). Cada produto mostra o valor da parcela. O vendedor confirma o valor e as parcelas na hora de fechar o pedido, pelo WhatsApp ou na loja. Também aceitamos PIX.",
   },
   {
     pergunta: "Quanto custa e quanto demora a entrega?",

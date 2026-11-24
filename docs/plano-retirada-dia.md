@@ -7,7 +7,9 @@ Planejado em 23/11/2026, por cima do sistema de retirada que já existe (veja `d
 3. **Contato:** um botão de contato direto com a loja a partir do pedido.
 4. **Mensagens ao cliente:** as mensagens de confirmar, pronto e cancelar passam pelo BotConversa. Se ele não estiver configurado ou falhar, quem clicou envia pelo WhatsApp pessoal, como hoje.
 
-As seções 1 a 4 estão abaixo. Faça as quatro.
+5. **Visão do cliente no celular:** melhorar a página do pedido e o bloco "Retirar na loja" para o celular (acrescentado em 24/11/2026).
+
+As seções 1 a 5 estão abaixo. Faça todas.
 
 ---
 
@@ -231,3 +233,165 @@ Seção "BotConversa: mensagens da retirada". O usuário vai configurar:
 - Cliente trocar o próprio nome ou WhatsApp.
 - Envio automático da mensagem de "retirado".
 - Reenvio automático se o BotConversa falhar (fica a reserva manual).
+
+
+---
+
+# 5. Visão do cliente no celular (página do pedido e bloco "Retirar na loja")
+
+Pedido do cliente em 24/11/2026: melhorar a experiência **no celular**. A referência é 390 px de largura. O computador não pode piorar.
+
+## Página do pedido `/pedido/[id]`
+
+- **Topo compacto:** nada de banner grande. Mostre a trilha e, logo abaixo, um **cartão de estado** que ocupa a largura toda. Ele tem:
+  - ícone e cor por estado: aguardando em azul-claro, confirmado em azul, pronto em verde, retirado em cinza, cancelado em vermelho;
+  - o nome do estado, grande;
+  - uma frase do que acontece agora, por exemplo "Estamos separando o seu pedido" ou "Pode vir retirar";
+  - o código do pedido, com o botão "Copiar código" (`navigator.clipboard`), que mostra "Copiado!" por 2 s;
+  - em destaque, o **dia da retirada**: "Retire na terça-feira, 24/11 · 8h às 17h30".
+- **Linha do tempo:** no celular, uma faixa horizontal compacta com 4 etapas (bolinhas ligadas por uma linha, rótulos curtos embaixo, a atual destacada). Os horários de cada etapa ficam num "Ver histórico" que abre e fecha e lista também as edições. No computador pode continuar como está, se ficar melhor.
+- **Itens:** lista enxuta. Nome em até 2 linhas, "2 × R$ 59,90" embaixo e o subtotal à direita, mais o total em destaque e a nota "Pagamento na loja, na retirada".
+- **Barra fixa no rodapé (só celular, `md:hidden`):** botões "Falar com a loja", verde com o ícone do WhatsApp, e "Alterar pedido", este só quando dá para editar.
+  - Altura mínima de 48 px.
+  - Use `padding-bottom: env(safe-area-inset-bottom)`.
+  - Dê à página um espaço embaixo para a barra não cobrir o conteúdo.
+  - Esconda o botão flutuante do WhatsApp (`WhatsAppFab`) nesta página, para não sobrepor. Por exemplo, com uma prop ou com uma regra por rota, como a `BuscaTopo` já faz com `usePathname`.
+  - O aviso de cookies não pode ficar por cima da barra: confira e ajuste a posição.
+- **Onde retirar:** endereço e horário, com o botão "Como chegar" na largura toda (link do Maps).
+- **Formulário de edição no celular:**
+  - abre na própria página, rola até ele e põe o foco no primeiro campo;
+  - os botões `+`/`−` têm 44 px;
+  - o botão "Salvar alterações" fica preso ao rodapé enquanto o formulário está aberto.
+- **Atualização:** com `aguardando`, `confirmado` ou `pronto`, a página se atualiza sozinha a cada 60 s (`router.refresh()`), como o painel, para o cliente ver a mudança de estado sem recarregar.
+
+## Bloco "Retirar na loja" e tela de sucesso
+
+- **Ao tocar em "Retirar na loja" no celular,** role suavemente até o bloco e ponha o foco no campo do nome. Com "reduzir movimento" ligado, role sem animação.
+- **Organize o formulário em 3 partes com subtítulos curtos:** "1. Seus dados", "2. Dia da retirada" e "3. Confirmar" (aceite, prévia do aviso e resumo "N itens · R$ total · pagamento na loja").
+- **Teclado do celular:** os campos usam fonte de 16 px ou mais, para o iPhone não dar zoom (confira o `classeCampo`). Use `inputMode`, `autoComplete` e `enterKeyHint` adequados.
+- **Escolha do dia no celular:** em vez da lista do `Seletor`, use **etiquetas que rolam para o lado** ("ter 24/11", "qua 25/11"…), com encaixe (`snap-x`), a escolhida em destaque e sem rolagem lateral da página. No computador pode ser a mesma faixa ou o `Seletor`, o que ficar melhor. A opção "Próximo dia útil" continua sendo a primeira e já vem marcada.
+- **Botão de enviar:** no celular, enquanto o bloco estiver aberto e visível, mostra "Enviar pedido · R$ total" preso ao rodapé (com a área segura do iPhone). Garanta que ele não fique por cima dos campos nem do aviso de cookies.
+- **Tela de sucesso, no celular:**
+  - ícone de sucesso grande;
+  - "Pedido R-1042 enviado!", com o botão de copiar o código;
+  - o dia da retirada;
+  - o aviso de dia e hora;
+  - os botões empilhados na largura toda: "Acompanhar pedido", "Falar com a loja" e "Continuar comprando";
+  - a dica "Guarde o link do pedido para acompanhar e alterar."
+
+## Testes (seção 5)
+
+- Em 390 px e 360 px:
+  - sem rolagem lateral (`scrollWidth`) na página do pedido em cada estado, no bloco aberto e na tela de sucesso;
+  - a barra fixa não cobre o último conteúdo;
+  - nada de botão flutuante sobreposto;
+  - foco correto ao abrir o bloco e o formulário de edição;
+  - copiar o código funciona.
+- Em 1440 px, sem piorar o layout.
+- Mande capturas de 390 px da página do pedido (aguardando e pronto), do bloco aberto e da tela de sucesso no relatório: salve no scratchpad e cite os caminhos.
+
+
+---
+
+# 5.1 Ajuste (24/11/2026): "Escolher outro dia" abre um MODAL
+
+Substitui as etiquetas que rolavam para o lado (seção 5) e o `Seletor` (seção 1), **no celular e no computador**.
+
+- **No formulário,** a opção "Próximo dia útil" continua marcada por padrão. A segunda opção vira o botão **"Escolher outro dia"**:
+  - sem data escolhida, mostra "Escolher outro dia";
+  - depois da escolha, mostra a data ("quarta-feira, 26/11") e o link "Trocar dia".
+- **O modal:**
+  - **Celular (menos de 640 px):** gaveta que sobe de baixo, na largura toda, até 90 dvh, com rolagem por dentro.
+  - **Computador:** caixa centralizada de até 480 px.
+  - Reaproveite o visual e as animações de `modal-fundo`/`modal-caixa` do `ModalTipoOrcamento` e do `AvisoSabado`.
+  - **Cabeçalho:** "Escolha o dia da retirada", a linha "Retirada de segunda a sexta, das 8h às 17h30" e o botão fechar (X).
+  - **Corpo, em forma de calendário:**
+    - os dias úteis da janela (os mesmos 10 da seção 1), agrupados por semana, numa grade de 5 colunas (seg a sex) com o cabeçalho "seg ter qua qui sex";
+    - cada dia é um botão de no mínimo 44 × 44 px, com o número do dia grande e o mês pequeno;
+    - dias fora da janela (antes do primeiro dia possível, ou feriado) aparecem apagados e desabilitados, para completar a semana;
+    - o "próximo dia útil" leva a marquinha "mais cedo";
+    - o dia escolhido fica em destaque (fundo `brand`, texto branco);
+    - acima de cada semana, o rótulo "Semana de 24/11";
+    - se a janela passar para o mês seguinte, mostre o nome do mês na troca.
+  - **Rodapé fixo do modal:** "Confirmar: quarta-feira, 26/11" (desabilitado até escolher) e "Cancelar". No celular, com a área segura do iPhone.
+- **Acessibilidade:**
+  - `role="dialog"`, `aria-modal`, `aria-labelledby`;
+  - o foco vai para o dia escolhido (ou o primeiro disponível) ao abrir e volta para o botão "Escolher outro dia" ao fechar;
+  - fecha com Esc e tocando fora;
+  - a grade usa `role="radiogroup"` com cada dia `role="radio"` e `aria-checked`, e as setas do teclado navegam entre os dias;
+  - o rótulo acessível de cada dia é por extenso ("quarta-feira, 26 de novembro").
+- **Responsivo:**
+  - sem rolagem lateral em 360, 390, 768 e 1440 px;
+  - em 360 px a grade de 5 colunas precisa caber (dias com pelo menos 44 px e espaçamento menor);
+  - trave a rolagem da página enquanto o modal estiver aberto, como os outros modais fazem.
+- **Componente:** `src/components/carrinho/ModalDiaRetirada.tsx`. Ele recebe a lista de `diasDeRetirada`, o dia atual e `aoEscolher`, e é reutilizado na edição do pedido (página do pedido e painel).
+- **Testes:**
+  - abrir, escolher, confirmar e ver a data no formulário;
+  - Esc e toque fora fecham sem mudar;
+  - foco correto;
+  - teclado com as setas;
+  - as 4 larguras sem rolagem lateral;
+  - capturas de 390 px e 1440 px do modal aberto no relatório.
+
+
+---
+
+# 6. Padronização das etapas do pedido (24/11/2026)
+
+Pedido do cliente: o cliente e a loja veem os mesmos nomes, cores e ícones em todo lugar: linha do tempo, abas do painel, etiquetas, botões e campos acima deles. Hoje a mesma etapa aparece como "Aguardando" num lugar e "Pedido recebido" em outro.
+
+## Tabela única (fonte da verdade)
+
+Crie em `src/lib/retirada.ts` um único objeto `ETAPAS`, usado por **todas** as telas. Ele substitui o `ROTULO_STATUS` e qualquer rótulo solto no código.
+
+| status (código, não muda) | nome curto | nome na linha do tempo | frase para o cliente | cor | ícone (lucide) |
+|---|---|---|---|---|---|
+| `aguardando` | Recebido | Pedido recebido | Recebemos seu pedido. Vamos conferir e confirmar pelo WhatsApp. | azul-claro (`brand/10` + texto `brand`) | `Inbox` |
+| `confirmado` | Confirmado | Confirmado, em separação | Pedido confirmado. Estamos separando os produtos. | azul (`brand` + branco) | `PackageCheck` |
+| `pronto` | Pronto | Pronto para retirada | Pode vir retirar no dia marcado, no horário da loja. | verde (`#00875a`) | `Store` |
+| `retirado` | Retirado | Retirado | Pedido retirado. Obrigado pela compra! | cinza (`muted`) | `CircleCheck` |
+| `cancelado` | Cancelado | Cancelado | Este pedido foi cancelado. | vermelho (`red-700`) | `CircleX` |
+
+- O **código** do status (`aguardando` etc.) continua igual no backend e na API. Só os textos e o visual mudam.
+- Cada etapa tem também a **ação** que leva a ela, usada nos botões do painel:
+  - `confirmado`: "Confirmar pedido"
+  - `pronto`: "Marcar como pronto"
+  - `retirado`: "Marcar como retirado"
+  - `cancelado`: "Cancelar pedido"
+- Um único componente `EtiquetaEtapa` (pílula com ícone + nome curto, nas cores da tabela) é usado em todo lugar onde aparece o estado: cartão do painel, página do pedido, tela de sucesso e histórico.
+- Um único componente `LinhaDoTempo` (Recebido → Confirmado → Pronto → Retirado) é usado na página do cliente **e** no cartão do painel, com o mesmo desenho: bolinhas com o ícone, a etapa atual destacada na cor dela e as concluídas com check. Na versão compacta do painel, com as mesmas regras de celular da seção 5. Para `cancelado`, a linha mostra até onde chegou e a etiqueta vermelha "Cancelado".
+
+## Painel
+
+- **Abas:** "Recebidos (N)", "Confirmados (N)", "Prontos (N)", "Retirados" e "Cancelados", com o ícone e a cor de cada etapa, na mesma ordem da linha do tempo.
+- **Cartão:** etiqueta da etapa no topo, depois a mesma linha do tempo compacta do cliente, a data de retirada (seção 1) e os botões.
+- **Botões:**
+  - o **próximo passo** é sempre o botão principal, na cor da etapa de destino;
+  - "Editar" e "Cancelar pedido" são secundários, com contorno;
+  - todos com a mesma altura (44 px) e o mesmo estilo em todos os cartões.
+
+## "Campos acima" (formulários)
+
+Use o mesmo padrão visual nos formulários de pedido: o bloco "Retirar na loja", a edição do pedido pelo cliente e pela loja, e o login do painel.
+
+- **Campos:** `Campo` + `classeCampo` com altura de 48 px, rótulo acima em `text-small font-semibold`, "opcional" à direita do rótulo (como no `Seletor`), erro embaixo com `role="alert"`.
+- **Títulos das partes:** "1. Seus dados", "2. Dia da retirada", "3. Confirmar", no mesmo estilo.
+- **Botões:**
+  - **primário:** `brand`, 48 a 52 px, na largura toda no celular;
+  - **secundário:** com contorno;
+  - **perigo:** "Cancelar pedido", contorno vermelho.
+- **Mesmos textos em todo lugar:** "Salvar alterações", "Cancelar", "Enviar pedido de retirada", "Alterar pedido".
+
+## Mensagens e textos
+
+- As mensagens de WhatsApp e os textos da página do pedido usam os mesmos nomes da tabela ("confirmado", "pronto para retirada").
+- O README ganha a tabela das etapas.
+
+## Testes (seção 6)
+
+- Procure no código (`src`, `app`) se sobrou algum rótulo antigo solto ("Aguardando", "Pedido recebido", "Confirmado, em separação" fora da tabela, etc.). Tudo deve vir de `ETAPAS`.
+- Capturas de 390 px e 1440 px:
+  - painel com as abas;
+  - um cartão em cada etapa;
+  - página do pedido em cada etapa, incluindo cancelado;
+  - confira que nome, cor e ícone de cada etapa são iguais nas duas telas.

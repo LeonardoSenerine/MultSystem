@@ -28,7 +28,7 @@ const passos = [
 const blocos = [
   {
     titulo: "Pagamento",
-    itens: ["Preço do site: o valor do produto, com nota fiscal.", "Cartão: em até 3x sem juros. PIX também.", "Empresa: condição e nota no CNPJ pelo orçamento."],
+    itens: ["Preço do site: o valor do produto, com nota fiscal.", "Cartão: em até 3x sem juros, com parcela mínima de R$ 30. PIX também.", "Empresa: condição e nota no CNPJ pelo orçamento."],
   },
   {
     titulo: "Entrega e retirada",

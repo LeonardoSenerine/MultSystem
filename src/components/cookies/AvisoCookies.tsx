@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
@@ -45,7 +45,7 @@ export function AvisoCookies() {
       aria-describedby={`${id}-texto`}
       data-aberto={visivel}
       inert={!visivel}
-      className="cookie-aviso cookie-direita fixed inset-x-3 bottom-3 z-[55] rounded-card bg-white p-4 shadow-[0_12px_40px_rgb(28_47_92/0.22)] ring-1 ring-line sm:right-auto sm:bottom-4 sm:left-4 sm:max-w-[420px] lg:bottom-6"
+      className="cookie-aviso cookie-direita fixed inset-x-3 bottom-3 max-md:bottom-[calc(0.75rem_+_var(--barra-fixa,0px))] z-[55] rounded-card bg-white p-4 shadow-[0_12px_40px_rgb(28_47_92/0.22)] ring-1 ring-line sm:right-auto sm:bottom-4 sm:left-4 sm:max-w-[420px] lg:bottom-6"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
       <p id={`${id}-titulo`} className="sr-only">

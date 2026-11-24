@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { enviarParaBotConversa, normalizarTelefone, urlDoSite } from "@/lib/botconversa";
 import { ErroPedidosApi, criarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
-import { avisoDoPedido } from "@/lib/retirada";
+import { avisoDoPedido, dataDeRetiradaValida } from "@/lib/retirada";
 
 const item = z.object({
   codigo: z.string().trim().min(1).max(40),
@@ -18,6 +18,11 @@ const retiradaSchema = z.object({
   }),
   itens: z.array(item).min(1).max(50),
   observacao: z.string().trim().max(500).optional(),
+  /** Dia de retirada escolhido. A data precisa estar na janela de dias úteis (conferido abaixo). */
+  retirada: z.object({
+    data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    tipo: z.enum(["proximo-dia-util", "escolhido"]),
+  }),
   /** O cliente marcou "Autorizo a Multsystems a falar comigo pelo WhatsApp sobre este pedido". */
   aceite: z.literal(true),
 });
@@ -43,7 +48,7 @@ function passouDoLimite(ip: string) {
 /**
  * POST /api/retirada: cria o pedido de retirada na loja no backend e avisa a loja pelo BotConversa.
  * Os preços vêm do carrinho do cliente: a loja os confere na hora de confirmar (por isso o painel avisa).
- * Responde { ok, id, codigo, aviso } ou { ok: false, erro } com 422 (dados), 429 (muitos pedidos),
+ * Responde { ok, id, codigo, retirada, aviso } ou { ok: false, erro } com 422 (dados; erro "data" quando o dia de retirada não vale mais), 429 (muitos pedidos),
  * 502 (backend fora do ar) ou 503 (retirada não configurada).
  */
 export async function POST(request: Request) {
@@ -58,11 +63,14 @@ export async function POST(request: Request) {
   const resultado = retiradaSchema.safeParse(corpo);
   if (!resultado.success) return Response.json({ ok: false, erro: "invalido" }, { status: 422 });
 
+  const { cliente, itens, observacao, retirada } = resultado.data;
+  const agora = new Date();
+  // O dia pode ter deixado de valer (a pessoa deixou o formulário aberto): o carrinho recalcula a lista.
+  if (!dataDeRetiradaValida(retirada.data, agora)) return Response.json({ ok: false, erro: "data" }, { status: 422 });
+
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
   if (passouDoLimite(ip)) return Response.json({ ok: false, erro: "muitos-pedidos" }, { status: 429 });
-
-  const { cliente, itens, observacao } = resultado.data;
-  const aviso = avisoDoPedido(new Date());
+  const aviso = avisoDoPedido(agora);
 
   let pedido;
   try {
@@ -71,6 +79,7 @@ export async function POST(request: Request) {
       itens,
       ...(observacao ? { observacao } : {}),
       aviso: aviso.tipo,
+      retirada,
     });
   } catch (erro) {
     console.error("[retirada] falha ao criar o pedido", erro instanceof ErroPedidosApi ? `${erro.status} ${erro.message}` : erro);
@@ -89,13 +98,14 @@ export async function POST(request: Request) {
     total: pedido.total,
     link: urlDoSite("/painel"),
     // Preços informados pelo carrinho do cliente: a loja confere ao confirmar.
-    extra: { codigo_pedido: pedido.codigo, aviso: aviso.tipo, precos: "informados pelo site, conferir na loja" },
+    extra: { codigo_pedido: pedido.codigo, aviso: aviso.tipo, retirada_em: retirada.data, precos: "informados pelo site, conferir na loja" },
   });
 
   return Response.json({
     ok: true,
     id: pedido.id,
     codigo: pedido.codigo,
+    retirada,
     aviso: { tipo: aviso.tipo, titulo: aviso.titulo, texto: aviso.texto, proximoDiaUtil: aviso.proximoDiaUtil },
   });
 }

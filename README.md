@@ -63,7 +63,7 @@ Atenção: mensagem iniciada pela loja fora da janela de 24 h do WhatsApp precis
 
 ## Retirada na loja (pedido pelo site + painel)
 
-Plano e decisões do cliente em `docs/plano-retirada.md`. No carrinho, "Retirar na loja" cria um pedido (`POST /api/retirada`, que chama o backend da Discloud, `/api/pedidos`) e mostra o código `R-xxxx`, o aviso conforme dia e hora (`src/lib/retirada.ts`, horário de Brasília, seg a sex 8h às 17h30) e o link `/pedido/[id]`. A loja trabalha em `/painel` (senha única, cookie assinado de 12 h; `proxy.ts` redireciona quem não está logado): Confirmar, Pronto, Retirado e Cancelar abrem o WhatsApp do cliente com a mensagem escrita; não há envio automático. Pagamento só na loja. Feriados: `FERIADOS` em `src/lib/retirada.ts` (lista vazia por enquanto).
+Plano e decisões do cliente em `docs/plano-retirada.md`. No carrinho, "Retirar na loja" cria um pedido (`POST /api/retirada`, que chama o backend da Discloud, `/api/pedidos`) e mostra o código `R-xxxx`, o aviso conforme dia e hora (`src/lib/retirada.ts`, horário de Brasília, seg a sex 8h às 17h30) e o link `/pedido/[id]`. A loja trabalha em `/painel` (senha única, cookie assinado de 12 h; `proxy.ts` redireciona quem não está logado): Confirmar, Pronto e Cancelar mandam a mensagem ao cliente pelo BotConversa (veja abaixo); se ele não estiver configurado ou falhar, o cartão mostra o botão "Enviar pelo WhatsApp". "Retirado" não tem mensagem. Pagamento só na loja. Feriados: `FERIADOS` em `src/lib/retirada.ts` (lista vazia por enquanto).
 
 Variáveis (só servidor; veja `.env.example`):
 
@@ -78,13 +78,38 @@ Variáveis (só servidor; veja `.env.example`):
 
 Sem `PEDIDOS_API_URL`/`PEDIDOS_API_TOKEN`, a rota responde 503 e o carrinho avisa para finalizar pelo WhatsApp.
 
+Plano do dia de retirada, da edição do pedido, do botão de contato e das mensagens pelo BotConversa: `docs/plano-retirada-dia.md`. Resumo: o cliente escolhe o dia (próximo dia útil ou outro, até 10 dias úteis; `diasDeRetirada` em `src/lib/retirada.ts`); pode alterar o pedido em `/pedido/[id]` enquanto estiver aguardando ou confirmado (com os 4 últimos dígitos do WhatsApp) e a loja também (botão "Editar" no cartão); a página do pedido e a tela de sucesso têm o botão "Falar com a loja sobre este pedido".
+
+### Etapas do pedido (tabela única)
+
+Todos os nomes, frases, cores, ícones e ações vêm de `ETAPAS` em `src/lib/retirada.ts` (componentes `EtiquetaEtapa` e `LinhaDoTempo`, usados no painel e na página do cliente). O código do status é o mesmo no backend e na API.
+
+| Código (backend) | Nome curto | Na linha do tempo | Frase para o cliente | Cor | Ícone | Ação no painel |
+|---|---|---|---|---|---|---|
+| `aguardando` | Recebido | Pedido recebido | Recebemos seu pedido. Vamos conferir e confirmar pelo WhatsApp. | azul-claro | `Inbox` | (nasce assim) |
+| `confirmado` | Confirmado | Confirmado, em separação | Pedido confirmado. Estamos separando os produtos. | azul | `PackageCheck` | Confirmar pedido |
+| `pronto` | Pronto | Pronto para retirada | Pode vir retirar no dia marcado, no horário da loja. | verde | `Store` | Marcar como pronto |
+| `retirado` | Retirado | Retirado | Pedido retirado. Obrigado pela compra! | cinza | `CircleCheck` | Marcar como retirado |
+| `cancelado` | Cancelado | Cancelado | Este pedido foi cancelado. | vermelho | `CircleX` | Cancelar pedido |
+
+### BotConversa: mensagens da retirada
+
+Ao confirmar, marcar como pronto ou cancelar, o painel manda um evento ao webhook com a mensagem já escrita para o CLIENTE. Variável: `BOTCONVERSA_WEBHOOK_URL_CLIENTE` (webhook só destas mensagens) ou, se vazia, `BOTCONVERSA_WEBHOOK_URL`. O site espera a resposta por até 6 s: resposta 2xx = "enviada pelo BotConversa"; sem webhook, erro ou demora = o painel mostra a faixa amarela com o botão "Enviar pelo WhatsApp" (link direto para o seu WhatsApp, com a mensagem escrita). O histórico do pedido guarda como cada mensagem saiu.
+
+Campos do JSON: `tipo` (`retirada_confirmada`, `retirada_pronta` ou `retirada_cancelada`), `phone` e `telefone` (+55... do cliente), `nome`, `mensagem` (o texto completo), `codigo` (R-1042), `link` (`/pedido/id`), `retirada_em` (AAAA-MM-DD), `status`, mais os campos comuns (`origem`, `enviado_em`...). O que você precisa fazer no BotConversa:
+
+1. Criar um fluxo ligado ao webhook que, para esses três tipos, envia ao contato o campo `mensagem`.
+2. Atenção: fora da janela de 24 h do WhatsApp, a API oficial só aceita um modelo de mensagem aprovado. O fluxo pode precisar de um modelo com uma variável para o texto da `mensagem`.
+
+Quando o cliente altera um pedido já confirmado, o site avisa a loja com o evento `retirada_editada` (campo `resumo` com o que mudou).
+
 ### Ambiente de teste local
 
 No CMD, na pasta do projeto:
 
 ```
 teste-local              sobe o backend de pedidos (8080) e o site (3000) e abre o painel
-teste-local -Exemplos    apaga os pedidos de teste e cria 6 de exemplo (um em cada estado)
+teste-local -Exemplos    apaga os pedidos de teste e cria 7 de exemplo (um em cada estado, com datas de retirada: hoje, atrasada, futuras)
 teste-local -Limpar      apaga os pedidos de teste
 teste-local -Parar       fecha o backend e o site de teste
 ```

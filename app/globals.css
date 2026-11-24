@@ -1107,3 +1107,18 @@
     transform: none;
   }
 }
+
+/* Barra fixa no rodapé do celular (página do pedido, botão de enviar do carrinho): reserva o espaço dela embaixo da
+   página inteira, para ela nunca cobrir o fim do conteúdo (o rodapé do site). A variável é ligada por useBarraFixa. */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: var(--barra-fixa, 0px);
+  }
+}
+
+/* Com uma barra fixa no rodapé do celular, o botão flutuante do WhatsApp sairia por cima dos campos: some. */
+@media (max-width: 767px) {
+  html[data-barra-fixa] .fab {
+    display: none;
+  }
+}

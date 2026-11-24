@@ -18,7 +18,11 @@ export type TipoEvento =
   | "carrinho_finalizado"
   | "favoritos"
   | "promocoes"
-  | "retirada";
+  | "retirada"
+  | "retirada_editada";
+
+/** Eventos de retirada que levam uma mensagem pronta para o CLIENTE (o fluxo do BotConversa envia o campo `mensagem`). */
+export type TipoMensagemCliente = "retirada_confirmada" | "retirada_pronta" | "retirada_cancelada";
 
 export type EventoLead = {
   tipo: TipoEvento;
@@ -85,6 +89,68 @@ async function postar(evento: EventoLead) {
 /** Envia depois de responder ao cliente, para o formulário não esperar o BotConversa. Só em Route Handlers. */
 export function enviarParaBotConversa(evento: EventoLead) {
   after(() => postar(evento));
+}
+
+export type MensagemAoCliente = {
+  tipo: TipoMensagemCliente;
+  /** WhatsApp do cliente, já com normalizarTelefone. */
+  telefone: string;
+  nome: string;
+  /** O texto completo que o cliente vai receber. */
+  mensagem: string;
+  codigo: string;
+  link: string;
+  /** Dia da retirada ("AAAA-MM-DD"), se o pedido tiver. */
+  retiradaEm?: string;
+  status: string;
+};
+
+/**
+ * Manda ao BotConversa uma mensagem para o CLIENTE e ESPERA a resposta (limite de 6 s), ao contrário de
+ * `enviarParaBotConversa`, que envia depois de responder. Devolve true só se há webhook configurado e a resposta
+ * é 2xx; qualquer outra coisa (sem webhook, erro, tempo esgotado) devolve false e quem chamou usa o WhatsApp pessoal.
+ * Usa BOTCONVERSA_WEBHOOK_URL_CLIENTE, se existir, senão BOTCONVERSA_WEBHOOK_URL.
+ */
+export async function enviarMensagemAoCliente(dados: MensagemAoCliente): Promise<boolean> {
+  const url = process.env.BOTCONVERSA_WEBHOOK_URL_CLIENTE?.trim() || process.env.BOTCONVERSA_WEBHOOK_URL?.trim();
+  if (!url) return false;
+
+  const payload = {
+    phone: dados.telefone,
+    telefone: dados.telefone,
+    nome: dados.nome,
+    email: "",
+    tipo: dados.tipo,
+    prioridade: "normal",
+    resumo: "",
+    total: 0,
+    link: dados.link,
+    origem: "site-multsystems",
+    enviado_em: new Date().toISOString(),
+    mensagem: dados.mensagem,
+    codigo: dados.codigo,
+    retirada_em: dados.retiradaEm ?? "",
+    status: dados.status,
+  };
+
+  const controle = new AbortController();
+  const limite = setTimeout(() => controle.abort(), 6000);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controle.signal,
+      cache: "no-store",
+    });
+    if (!r.ok) console.error("[botconversa] resposta inesperada", r.status, dados.tipo);
+    return r.ok;
+  } catch (erro) {
+    console.error("[botconversa] falha ao enviar a mensagem ao cliente", dados.tipo, erro);
+    return false;
+  } finally {
+    clearTimeout(limite);
+  }
 }
 
 // ---------- Regras de apoio ----------

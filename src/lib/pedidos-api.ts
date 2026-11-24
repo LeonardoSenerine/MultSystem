@@ -7,7 +7,7 @@
  *   PEDIDOS_API_URL    endereço do backend, ex.: https://multsystems.discloud.app
  *   PEDIDOS_API_TOKEN  o mesmo valor de SITE_API_TOKEN no backend
  */
-import type { Pedido, StatusPedido, TipoAviso } from "@/lib/retirada";
+import type { Pedido, RetiradaPedido, StatusPedido, TipoAviso, ViaMensagem } from "@/lib/retirada";
 
 const LIMITE_MS = 8000;
 
@@ -59,6 +59,7 @@ export type NovoPedido = {
   itens: { codigo: string; nome: string; quantidade: number; preco: number }[];
   observacao?: string;
   aviso: TipoAviso;
+  retirada?: RetiradaPedido;
 };
 
 export const criarPedido = (novo: NovoPedido) => chamar<Pedido>("/pedidos", { method: "POST", body: JSON.stringify(novo) });
@@ -76,5 +77,18 @@ export async function buscarPedido(id: string): Promise<Pedido | null> {
   }
 }
 
-export const mudarStatusDoPedido = (id: string, status: StatusPedido, motivo?: string) =>
-  chamar<Pedido>(`/pedidos/${id}`, { method: "PATCH", body: JSON.stringify({ status, ...(motivo ? { motivo } : {}) }) });
+export const mudarStatusDoPedido = (id: string, status: StatusPedido, motivo?: string, via?: ViaMensagem) =>
+  chamar<Pedido>(`/pedidos/${id}`, { method: "PATCH", body: JSON.stringify({ status, ...(motivo ? { motivo } : {}), ...(via ? { via } : {}) }) });
+
+/** Edição do pedido (PUT). O backend confere o estado (409), os itens (400), recalcula o total e grava no histórico. */
+export type EdicaoDoPedido = {
+  por: "cliente" | "loja";
+  resumo: string;
+  itens?: { codigo: string; quantidade: number }[];
+  retirada?: RetiradaPedido;
+  observacao?: string;
+  cliente?: { nome?: string; whatsapp?: string };
+};
+
+export const editarPedidoNoBackend = (id: string, edicao: EdicaoDoPedido) =>
+  chamar<Pedido>(`/pedidos/${id}`, { method: "PUT", body: JSON.stringify(edicao) });

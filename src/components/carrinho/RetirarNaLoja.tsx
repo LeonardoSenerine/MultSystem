@@ -2,27 +2,23 @@
 
 import { Clock, Store } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { avisarCarrinhoFinalizado } from "@/components/carrinho/SincronizarCarrinho";
+import { EscolherDiaRetirada, NOME_CAMPO_DIA, retiradaDaEscolha, useDiasDeRetirada, useMinutoAtual, type EscolhaDia } from "@/components/carrinho/EscolherDiaRetirada";
+import { TituloDaParte } from "@/components/forms/TituloDaParte";
 import { Campo, ariaCampo, classeCampo, mascararTelefone } from "@/components/forms/campos";
+import { useBarraFixa } from "@/lib/barra-fixa";
 import { useCadastro } from "@/lib/cadastro";
 import { esvaziarCarrinho, totalDoCarrinho, unidadesNoCarrinho, type ItemCarrinho } from "@/lib/carrinho";
 import { evento } from "@/lib/eventos";
-import { avisoDoPedido, type AvisoDoPedido } from "@/lib/retirada";
+import { formatarPreco } from "@/lib/formato";
+import { avisoDoPedido, type AvisoDoPedido, type RetiradaPedido } from "@/lib/retirada";
 
 /** O que a tela de sucesso precisa mostrar (vem da resposta de POST /api/retirada). */
-export type PedidoFeito = { id: string; codigo: string; aviso: Pick<AvisoDoPedido, "titulo" | "texto"> };
+export type PedidoFeito = { id: string; codigo: string; aviso: Pick<AvisoDoPedido, "titulo" | "texto">; retirada: RetiradaPedido };
 
-type Campos = "nome" | "whatsapp" | "email" | "aceite";
+type Campos = "nome" | "whatsapp" | "email" | "retirada" | "aceite";
 type Erros = Partial<Record<Campos, string>>;
-
-// Minuto atual (estável dentro do minuto), para a prévia do aviso acompanhar a hora sem piscar. No servidor vale 0.
-const assinar = (avisar: () => void) => {
-  const t = window.setInterval(avisar, 30_000);
-  return () => window.clearInterval(t);
-};
-const minutoAtual = () => Math.floor(Date.now() / 60_000);
-const noServidor = () => 0;
 
 const MENSAGEM_ERRO: Record<number, string> = {
   503: "Retirada indisponível no momento, finalize pelo WhatsApp.",
@@ -36,15 +32,38 @@ const MENSAGEM_ERRO: Record<number, string> = {
  */
 export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; aoConcluir: (pedido: PedidoFeito) => void }) {
   const cadastro = useCadastro();
-  const minuto = useSyncExternalStore(assinar, minutoAtual, noServidor);
+  // Minuto atual (estável dentro do minuto): a prévia do aviso e a lista de dias acompanham a hora sem piscar.
+  const minuto = useMinutoAtual();
+  const dias = useDiasDeRetirada();
+  const [escolha, setEscolha] = useState<EscolhaDia>({ tipo: "proximo-dia-util", data: "" });
   const [aberto, setAberto] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [falha, setFalha] = useState("");
   const [enviando, setEnviando] = useState(false);
   const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // O botão de enviar fica preso ao rodapé no celular enquanto o bloco está aberto: avisa o aviso de cookies e o
+  // botão flutuante do WhatsApp para subirem e não ficarem por cima dele.
+  useBarraFixa(aberto);
+
+  // No celular, ao abrir o bloco: rola até ele (sem animação se a pessoa pediu "reduzir movimento") e foca o nome.
+  useEffect(() => {
+    if (!aberto || !window.matchMedia("(max-width: 767px)").matches) return;
+    const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Primeiro o foco (sem rolar) e depois a rolagem: focar durante a rolagem suave a interrompe.
+    formRef.current?.querySelector<HTMLElement>('[name="nome"]')?.focus({ preventScroll: true });
+    // Espera o formulário ser pintado (dois quadros): rolar no mesmo instante em que ele nasce é ignorado pelo navegador.
+    let quadro = requestAnimationFrame(() => {
+      quadro = requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "start" }));
+    });
+    return () => cancelAnimationFrame(quadro);
+  }, [aberto]);
 
   // A prévia só existe no navegador (usa a hora de agora).
   const previa = minuto ? avisoDoPedido(new Date(minuto * 60_000)) : null;
+  const unidades = unidadesNoCarrinho(itens);
+  const total = totalDoCarrinho(itens);
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,11 +74,13 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
     if (d.nome.trim().length < 2) novos.nome = "Informe seu nome.";
     if (d.whatsapp.replace(/\D/g, "").length < 10) novos.whatsapp = "Informe o WhatsApp com DDD.";
     if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) novos.email = "Informe um e-mail válido ou deixe em branco.";
+    const retirada = dias ? retiradaDaEscolha(escolha, dias) : null;
+    if (!retirada) novos.retirada = "Escolha o dia da retirada.";
     if (d.aceite !== "on") novos.aceite = "Marque a autorização para enviar o pedido.";
     setErros(novos);
     setFalha("");
     const primeiro = Object.keys(novos)[0];
-    if (primeiro) return form.querySelector<HTMLElement>(`[name="${primeiro}"]`)?.focus();
+    if (primeiro) return form.querySelector<HTMLElement>(`[name="${primeiro === "retirada" ? NOME_CAMPO_DIA : primeiro}"]`)?.focus();
 
     setEnviando(true);
     try {
@@ -70,10 +91,18 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
           cliente: { nome: d.nome.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim() },
           itens: itens.map((i) => ({ codigo: i.codigo, nome: i.nome, quantidade: i.quantidade, preco: i.preco })),
           observacao: d.observacao.trim() || undefined,
+          retirada,
           aceite: true,
         }),
       });
       const corpo = (await resposta.json().catch(() => null)) as ({ ok: true } & PedidoFeito) | null;
+      if (resposta.status === 422 && (corpo as { erro?: string } | null)?.erro === "data") {
+        // O dia deixou de valer: a lista é recalculada e a pessoa escolhe de novo.
+        setEscolha({ tipo: "escolhido", data: "" });
+        setErros({ retirada: "Esse dia não está disponível. Escolha outro." });
+        form.querySelector<HTMLElement>(`[name="${NOME_CAMPO_DIA}"]`)?.focus();
+        return;
+      }
       if (!resposta.ok || !corpo?.ok) {
         setFalha(MENSAGEM_ERRO[resposta.status] ?? "Não foi possível enviar o pedido agora. Tente de novo ou finalize pelo WhatsApp.");
         return;
@@ -86,7 +115,7 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
       // Antes de esvaziar: avisarCarrinhoFinalizado lê os itens do carrinho.
       avisarCarrinhoFinalizado(cadastro, "retirada");
       esvaziarCarrinho();
-      aoConcluir({ id: corpo.id, codigo: corpo.codigo, aviso: corpo.aviso });
+      aoConcluir({ id: corpo.id, codigo: corpo.codigo, aviso: corpo.aviso, retirada: corpo.retirada });
     } catch {
       setFalha("Não foi possível enviar o pedido agora. Tente de novo ou finalize pelo WhatsApp.");
     } finally {
@@ -110,14 +139,17 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
       </button>
 
       {aberto && (
-        <form id={`${id}-bloco`} onSubmit={enviar} noValidate className="erro-campo mt-4 grid gap-3 rounded-card bg-tint p-4">
+        <form ref={formRef} id={`${id}-bloco`} onSubmit={enviar} noValidate className="erro-campo mt-4 grid scroll-mt-24 gap-3 rounded-card bg-tint p-4">
           <p className="text-small text-ink">Reserve o pedido pelo site e pague na loja, na hora de retirar.</p>
+
+          <TituloDaParte>1. Seus dados</TituloDaParte>
 
           <Campo id={`${id}-nome`} rotulo="Seu nome" erro={erros.nome}>
             <input
               id={`${id}-nome`}
               name="nome"
               autoComplete="name"
+              enterKeyHint="next"
               defaultValue={cadastro?.nome ?? ""}
               className={`${classeCampo} h-12`}
               {...ariaCampo(`${id}-nome`, erros.nome)}
@@ -130,6 +162,7 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
               type="tel"
               inputMode="tel"
               autoComplete="tel"
+              enterKeyHint="next"
               placeholder="(11) 99999-9999"
               defaultValue={cadastro?.whatsapp ?? ""}
               onInput={(e) => mascararTelefone(e.currentTarget)}
@@ -142,7 +175,9 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
               id={`${id}-email`}
               name="email"
               type="email"
+              inputMode="email"
               autoComplete="email"
+              enterKeyHint="next"
               defaultValue={cadastro?.email ?? ""}
               className={`${classeCampo} h-12`}
               {...ariaCampo(`${id}-email`, erros.email)}
@@ -152,6 +187,10 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
             <textarea id={`${id}-observacao`} name="observacao" rows={2} maxLength={500} className={`${classeCampo} resize-y py-3`} />
           </Campo>
 
+          <TituloDaParte>2. Dia da retirada</TituloDaParte>
+          <EscolherDiaRetirada dias={dias} escolha={escolha} aoMudar={setEscolha} erro={erros.retirada} />
+
+          <TituloDaParte>3. Confirmar</TituloDaParte>
           <div>
             <label htmlFor={`${id}-aceite`} className="flex min-h-11 cursor-pointer items-start gap-3 text-small text-ink">
               <input
@@ -180,7 +219,10 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
             </div>
           )}
 
-          <p className="text-small font-semibold text-ink">Pagamento na loja, na retirada. Preços e estoque são confirmados pela loja.</p>
+          <p className="text-small font-semibold text-ink">
+            {unidades} {unidades === 1 ? "item" : "itens"} · {formatarPreco(total)} · pagamento na loja
+            <span className="mt-0.5 block font-medium text-muted">Preços e estoque são confirmados pela loja.</span>
+          </p>
 
           {falha && (
             <p role="alert" className="erro-campo rounded-btn bg-red-50 px-4 py-3 text-small text-red-700">
@@ -188,13 +230,16 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={enviando}
-            className="inline-flex min-h-13 items-center justify-center rounded-btn bg-brand px-5 text-body font-bold text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98] disabled:opacity-60"
-          >
-            {enviando ? "Enviando pedido…" : "Enviar pedido de retirada"}
-          </button>
+          {/* No celular fica preso ao rodapé (com a área segura do iPhone) enquanto o bloco está na tela. */}
+          <div className="z-30 grid max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:border-t max-md:border-line max-md:bg-tint max-md:px-4 max-md:pt-3 max-md:pb-[calc(0.75rem_+_env(safe-area-inset-bottom))]">
+            <button
+              type="submit"
+              disabled={enviando}
+              className="inline-flex min-h-13 items-center justify-center rounded-btn bg-brand px-5 text-body font-bold whitespace-nowrap text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98] disabled:opacity-60 max-md:px-3"
+            >
+              {enviando ? "Enviando pedido…" : `Enviar pedido de retirada · ${formatarPreco(total)}`}
+            </button>
+          </div>
           <p className="text-[13px] leading-[18px] text-muted">
             Veja como tratamos seus dados na{" "}
             <Link href="/privacidade" className="font-bold text-brand hover:underline">

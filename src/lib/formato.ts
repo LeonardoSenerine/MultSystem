@@ -75,9 +75,24 @@ export function formatarCategoria(categoria: string): string {
   return formatarNomeProduto(categoria);
 }
 
-/** "3x de R$ 300,00" para um preço de R$ 900,00 (cartão em até 3 vezes sem juros, sobre o mesmo valor do site). */
-export function parcelaEm3x(preco: number): string {
-  return `3x de ${formatarPreco(Math.round((preco / 3) * 100) / 100)}`;
+/** Cartão em até 3x sem juros, sobre o mesmo valor do site. */
+export const PARCELAS_MAX = 3;
+/** Parcela mínima (decisão do cliente, 24/11/2026): R$ 90 vai em 3x de R$ 30; R$ 80 só em 2x de R$ 40. */
+export const PARCELA_MINIMA = 30;
+
+/** Em quantas vezes dá para parcelar: o máximo (até 3) em que cada parcela fica em R$ 30 ou mais. 1 = só à vista. */
+export function vezesNoCartao(preco: number): number {
+  return Math.max(1, Math.min(PARCELAS_MAX, Math.floor((preco + 1e-9) / PARCELA_MINIMA)));
+}
+
+/**
+ * "3x de R$ 30,00" para R$ 90,00; "2x de R$ 40,00" para R$ 80,00; null abaixo de R$ 60,00 (não parcela).
+ * Quem mostra completa com "sem juros" e, quando vier null, mostra "à vista".
+ */
+export function parcelamento(preco: number): string | null {
+  const vezes = vezesNoCartao(preco);
+  if (vezes < 2) return null;
+  return `${vezes}x de ${formatarPreco(Math.round((preco / vezes) * 100) / 100)}`;
 }
 
 /** Percentual de desconto em relação ao preço cheio ("de/por"), arredondado. */
