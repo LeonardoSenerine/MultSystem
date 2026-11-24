@@ -11,7 +11,8 @@ import { BotaoContatoPedido } from "@/components/pedido/BotaoContatoPedido";
 import { CopiarCodigo } from "@/components/pedido/CopiarCodigo";
 import { LinhaDoTempo } from "@/components/pedido/LinhaDoTempo";
 import { EditarPedido } from "@/components/pedido/EditarPedido";
-import { EtiquetaEtapa } from "@/components/pedido/EtiquetaEtapa";
+import { HistoricoDoPedido } from "@/components/pedido/HistoricoDoPedido";
+import { RegistrarPedido } from "@/components/pedido/RegistrarPedido";
 import { getContato } from "@/lib/dados";
 import { formatarPreco } from "@/lib/formato";
 import { ErroPedidosApi, buscarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
@@ -60,31 +61,6 @@ export const metadata: Metadata = {
 // cabeçalho do site (que lê o endereço) espera o pedido do usuário. É uma página dinâmica de propósito.
 export const instant = false;
 
-const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-/** "Ver histórico": abre e fecha; lista cada etapa com o horário e também as edições do pedido. */
-function Historico({ pedido }: { pedido: Pedido }) {
-  return (
-    <details className="mt-4 text-small text-muted">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold text-brand">Ver histórico</summary>
-      <ol className="grid gap-1.5 pb-1 text-ink">
-        {pedido.historico.map((h, n) => (
-          <li key={n} className="[overflow-wrap:anywhere]">
-            {h.evento === "editado" ? (
-              <>
-                <span className="font-semibold">Pedido alterado {h.por === "loja" ? "pela loja" : "por você"}</span> · {quando.format(new Date(h.em))}
-                {h.resumo ? <span className="block text-muted">{h.resumo}</span> : null}
-              </>
-            ) : (
-              <>
-                <EtiquetaEtapa status={h.status} className="mr-1.5 align-middle" /> {quando.format(new Date(h.em))}
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
 async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
   await connection();
   const { id } = await params;
@@ -107,6 +83,7 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
   }
   if (!pedido) notFound();
 
+  const agora = new Date().toISOString();
   const aviso = pedido.status === "aguardando" ? avisoDoPedido(new Date(pedido.criadoEm)) : null;
   const cancelado = pedido.status === "cancelado";
   const emAndamento = pedido.status === "aguardando" || pedido.status === "confirmado" || pedido.status === "pronto";
@@ -120,6 +97,7 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
     <>
       {/* Com o pedido em andamento, a página se atualiza sozinha a cada 60 s para mostrar a mudança de estado. */}
       {emAndamento && <AtualizarSozinho />}
+      <RegistrarPedido id={pedido.id} codigo={pedido.codigo} criadoEm={pedido.criadoEm} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
         <div className="grid min-w-0 gap-4 lg:gap-6">
@@ -154,7 +132,7 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
 
             <div className="mt-5 border-t border-line pt-5">
               <LinhaDoTempo pedido={pedido} />
-              <Historico pedido={pedido} />
+              <div className="mt-4"><HistoricoDoPedido pedido={pedido} para="cliente" agora={agora} /></div>
             </div>          </section>
 
           <section aria-labelledby="itens-titulo" className="rounded-card bg-white p-5 ring-1 ring-line lg:p-8">

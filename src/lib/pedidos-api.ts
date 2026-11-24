@@ -7,6 +7,7 @@
  *   PEDIDOS_API_URL    endereço do backend, ex.: https://multsystems.discloud.app
  *   PEDIDOS_API_TOKEN  o mesmo valor de SITE_API_TOKEN no backend
  */
+import { idValido } from "@/lib/id-pedido";
 import type { Pedido, RetiradaPedido, StatusPedido, TipoAviso, ViaMensagem } from "@/lib/retirada";
 
 const LIMITE_MS = 8000;
@@ -26,8 +27,7 @@ export function retiradaConfigurada() {
   return Boolean(process.env.PEDIDOS_API_URL?.trim() && process.env.PEDIDOS_API_TOKEN?.trim());
 }
 
-/** O id do link público tem 32 caracteres hexadecimais; qualquer outra coisa nem chega ao backend. */
-export const idValido = (id: string) => /^[0-9a-f]{32}$/.test(id);
+export { idValido };
 
 async function chamar<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   const base = process.env.PEDIDOS_API_URL?.trim().replace(/\/$/, "");

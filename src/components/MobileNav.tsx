@@ -106,10 +106,19 @@ export function MobileNav({ links, whatsappHref, telefone, telefoneLink }: Mobil
                   </Link>
                 </li>
               ))}
+              <li className="menu-item border-b border-line" style={{ ["--i" as string]: links.length }}>
+                <Link
+                  href="/meus-pedidos"
+                  onClick={fechar}
+                  className="flex min-h-14 items-center text-[22px] leading-7 font-bold tracking-tight text-ink hover:text-brand"
+                >
+                  Meus pedidos
+                </Link>
+              </li>
             </ul>
           </nav>
 
-          <div className="menu-item mt-auto flex flex-col gap-3" style={{ ["--i" as string]: links.length }}>
+          <div className="menu-item mt-auto flex flex-col gap-3" style={{ ["--i" as string]: links.length + 1 }}>
             <Button href="/orcamento" onClick={fechar} variante="primario" tamanho="lg" larguraTotal>
               Pedir orçamento
             </Button>

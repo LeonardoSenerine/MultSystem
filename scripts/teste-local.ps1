@@ -78,7 +78,7 @@ New-Item -ItemType Directory -Force $backendTeste, $dados | Out-Null
 if ($Limpar -or $Exemplos) {
   if (Test-Path $arquivoPedidos) { Remove-Item $arquivoPedidos -Force }
   # Sobra de versões antigas deste script, que gravavam "pedidos.json " (com espaço no fim).
-  cmd /c "del /f /q `"\\?\$arquivoPedidos `"" 2>$null | Out-Null
+  cmd /c "del /f /q `"\\?\$arquivoPedidos `" 2>nul" | Out-Null
   Escrever "Pedidos de teste apagados." "Yellow"
 }
 

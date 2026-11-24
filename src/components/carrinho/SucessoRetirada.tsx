@@ -3,6 +3,7 @@
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { registrarPedido } from "@/lib/meus-pedidos";
 import type { PedidoFeito } from "@/components/carrinho/RetirarNaLoja";
 import { BotaoContatoPedido } from "@/components/pedido/BotaoContatoPedido";
 import { CopiarCodigo } from "@/components/pedido/CopiarCodigo";
@@ -20,7 +21,9 @@ export function SucessoRetirada({ pedido, whatsapp }: { pedido: PedidoFeito; wha
   useEffect(() => {
     titulo.current?.focus();
     window.scrollTo({ top: 0 });
-  }, []);
+    // O pedido entra na lista "Meus pedidos" deste aparelho.
+    registrarPedido({ id: pedido.id, codigo: pedido.codigo, criadoEm: new Date().toISOString() });
+  }, [pedido.id, pedido.codigo]);
 
   return (
     <div className="erro-campo mx-auto max-w-xl rounded-card bg-white p-5 ring-1 ring-line sm:p-6 lg:p-10">
@@ -63,6 +66,9 @@ export function SucessoRetirada({ pedido, whatsapp }: { pedido: PedidoFeito; wha
         </Link>
       </div>
       <p className="mt-4 text-small text-muted">Guarde o link do pedido para acompanhar e alterar.</p>
+      <Link href="/meus-pedidos" className="mt-1 inline-flex min-h-11 items-center text-small font-bold text-brand hover:underline">
+        Ver meus pedidos
+      </Link>
     </div>
   );
 }

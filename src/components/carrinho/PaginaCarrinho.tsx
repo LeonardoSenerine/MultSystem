@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShoppingCart, Trash2 } from "lucide-react";
+import { Heart, Package, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAtualizarPrecos } from "@/components/carrinho/AtualizarPrecos";
 import { ControleCarrinho } from "@/components/carrinho/ControleCarrinho";
@@ -30,6 +30,7 @@ import {
 import { alternarFavorito, useFavoritos } from "@/lib/favoritos";
 import { formatarPreco, parcelamento, quebravel } from "@/lib/formato";
 import { useHidratado } from "@/lib/loja-local";
+import { useMeusPedidos } from "@/lib/meus-pedidos";
 
 /** "Salvar nos favoritos" da linha do carrinho: o coração dá um pulo ao marcar. */
 function SalvarNosFavoritos({ item, salvo }: { item: ItemCarrinho; salvo: boolean }) {
@@ -71,6 +72,7 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const itens = useCarrinho();
   const favoritos = useFavoritos();
   const cadastro = useCadastro();
+  const meusPedidos = useMeusPedidos();
   const [mudouPreco, setMudouPreco] = useState(false);
   const [pedidoFeito, setPedidoFeito] = useState<PedidoFeito | null>(null);
   const { ref: listaRef, saindo, remover } = useListaAnimada<HTMLUListElement>(itens.length);
@@ -105,6 +107,15 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
           <Link href="/produtos" className="inline-flex min-h-12 items-center justify-center rounded-btn bg-brand px-6 font-bold text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98]">
             Ver produtos
           </Link>
+          {meusPedidos.length > 0 && (
+            <Link
+              href="/meus-pedidos"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-btn border border-line px-6 font-bold text-ink transition-colors hover:border-brand hover:text-brand"
+            >
+              <Package aria-hidden className="size-4" />
+              Meus pedidos ({meusPedidos.length})
+            </Link>
+          )}
           {favoritos.length > 0 && (
             <Link
               href="/favoritos"

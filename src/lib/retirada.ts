@@ -179,7 +179,7 @@ function emBrasilia(instante: Date): EmBrasilia {
 }
 
 /** Soma dias a uma data "AAAA-MM-DD" (calendário puro, sem fuso). */
-function somarDias(data: string, dias: number) {
+export function somarDias(data: string, dias: number) {
   const [a, m, d] = data.split("-").map(Number);
   const nova = new Date(Date.UTC(a, m - 1, d + dias));
   return nova.toISOString().slice(0, 10);

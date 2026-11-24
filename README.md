@@ -92,6 +92,9 @@ Todos os nomes, frases, cores, ícones e ações vêm de `ETAPAS` em `src/lib/re
 | `retirado` | Retirado | Retirado | Pedido retirado. Obrigado pela compra! | cinza | `CircleCheck` | Marcar como retirado |
 | `cancelado` | Cancelado | Cancelado | Este pedido foi cancelado. | vermelho | `CircleX` | Cancelar pedido |
 
+### Histórico dos pedidos
+Plano em `docs/plano-historico.md`. Componente único `HistoricoDoPedido` (cliente e painel); `/meus-pedidos` lista, sem login, os pedidos feitos ou abertos neste aparelho (localStorage `meus-pedidos`, resumo em `POST /api/meus-pedidos`, sem dados pessoais); o painel ganhou busca (`?q=`), período (`?periodo=`) e agrupamento por dia nos Retirados e Cancelados (`src/lib/painel-historico.ts`).
+
 ### BotConversa: mensagens da retirada
 
 Ao confirmar, marcar como pronto ou cancelar, o painel manda um evento ao webhook com a mensagem já escrita para o CLIENTE. Variável: `BOTCONVERSA_WEBHOOK_URL_CLIENTE` (webhook só destas mensagens) ou, se vazia, `BOTCONVERSA_WEBHOOK_URL`. O site espera a resposta por até 6 s: resposta 2xx = "enviada pelo BotConversa"; sem webhook, erro ou demora = o painel mostra a faixa amarela com o botão "Enviar pelo WhatsApp" (link direto para o seu WhatsApp, com a mensagem escrita). O histórico do pedido guarda como cada mensagem saiu.

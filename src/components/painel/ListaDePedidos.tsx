@@ -13,6 +13,8 @@ export type PedidoDoPainel = {
   retirada: { rotulo: string; situacao: "hoje" | "amanha" | "atrasado" | "futuro" } | null;
   /** Link do WhatsApp pessoal com a mensagem do estado atual, quando o BotConversa não enviou. */
   linkReserva: string | null;
+  /** O "agora" do servidor (ISO), para o histórico dizer "Hoje" e "Ontem" igual no servidor e no navegador. */
+  agora: string;
 };
 
 const ULTIMOS_AVISOS = 5;

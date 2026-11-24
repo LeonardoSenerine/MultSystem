@@ -10,6 +10,7 @@ import { Campo, ariaCampo, classeCampo, mascararTelefone } from "@/components/fo
 import { EditorDeItens, NOME_CAMPO_ITENS, itensQueFicam, quantidadesIniciais, type Quantidades } from "@/components/pedido/EditorDeItens";
 import type { PedidoDoPainel } from "@/components/painel/ListaDePedidos";
 import { EtiquetaEtapa } from "@/components/pedido/EtiquetaEtapa";
+import { HistoricoDoPedido } from "@/components/pedido/HistoricoDoPedido";
 import { LinhaDoTempo } from "@/components/pedido/LinhaDoTempo";
 import { formatarPreco } from "@/lib/formato";
 import { editarPedido, mudarStatus } from "@/lib/painel-actions";
@@ -22,11 +23,7 @@ const ROTULO_AVISO: Record<TipoAviso, string> = {
 };
 
 const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-const soDia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
-const soHora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** "23/11 às 10:32" */
-const diaEHora = (iso: string) => `${soDia.format(new Date(iso))} às ${soHora.format(new Date(iso))}`;
 
 const botao =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-btn px-4 text-[15px] leading-5 font-bold transition-[background-color,border-color,color,transform] active:scale-[0.98] disabled:opacity-60";
@@ -49,6 +46,7 @@ export function CartaoPedido({
   pedido,
   retirada,
   linkReserva,
+  agora,
   dias,
   aoEnviar,
 }: PedidoDoPainel & { dias: DiaDeRetirada[]; aoEnviar: (r: ResultadoDoEnvio) => void }) {
@@ -274,26 +272,9 @@ export function CartaoPedido({
         </div>
       )}
 
-      <details className="mt-3 text-[13px] leading-[18px] text-muted">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold text-ink">Histórico do pedido</summary>
-        <ol className="grid gap-1.5 pb-1">
-          {pedido.historico.map((h, n) => (
-            <li key={n} className="[overflow-wrap:anywhere]">
-              {h.evento === "editado" ? (
-                <>
-                  Editado {h.por === "loja" ? "pela loja" : "pelo cliente"} {diaEHora(h.em)}: {h.resumo}
-                </>
-              ) : (
-                <>
-                  <EtiquetaEtapa status={h.status} className="mr-1.5 align-middle" /> {diaEHora(h.em)}
-                  {h.aviso === "botconversa" && " · mensagem pelo BotConversa"}
-                  {h.aviso === "whatsapp-manual" && " · enviar pelo WhatsApp"}
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-      </details>
+      <div className="mt-4 border-t border-line pt-3">
+        <HistoricoDoPedido pedido={pedido} para="loja" agora={agora} />
+      </div>
 
       <p className="mt-1 text-[13px] leading-[18px]">
         <Link href={`/pedido/${pedido.id}`} target="_blank" prefetch={false} className="inline-flex min-h-11 items-center font-bold text-brand hover:underline">

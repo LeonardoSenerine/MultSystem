@@ -19,6 +19,7 @@ const institucional = [
   { label: "Assistência técnica", href: "/assistencia" },
   { label: "Para empresas", href: "/empresas" },
   { label: "Como comprar", href: "/como-comprar" },
+  { label: "Meus pedidos", href: "/meus-pedidos" },
   { label: "Pedir orçamento", href: "/orcamento" },
   { label: "Sobre a Multsystems", href: "/sobre" },
   { label: "Contato", href: "/contato" },
