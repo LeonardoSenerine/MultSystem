@@ -11,7 +11,8 @@
   - O backend roda numa cópia em .teste-local\backend (ignorada pelo git). A cada execução o código
     de "Backend Multsystems\src" é copiado de novo para lá, então você testa sempre a versão atual,
     sem instalar nada nem gravar nada na pasta do backend (que é enviada para a Discloud).
-  - Os pedidos de teste ficam em .teste-local\dados\pedidos.json. Os reais nunca são tocados.
+  - Os pedidos de teste ficam em .teste-local\dados\pedidos.json e as contas em .teste-local\dados\contas.json.
+    Os reais nunca são tocados.
   - O token entre site e backend é o PEDIDOS_API_TOKEN do .env.local do site (o mesmo valor é passado
     ao backend como SITE_API_TOKEN). A senha do painel é a PAINEL_SENHA do .env.local.
 #>
@@ -28,6 +29,7 @@ $teste = Join-Path $site ".teste-local"
 $backendTeste = Join-Path $teste "backend"
 $dados = Join-Path $teste "dados"
 $arquivoPedidos = Join-Path $dados "pedidos.json"
+$arquivoContas = Join-Path $dados "contas.json"
 $node = Join-Path $env:LOCALAPPDATA "Programs\node-v26.13.1-win-x64"
 $env:PATH = "$node;$env:PATH"
 
@@ -77,9 +79,10 @@ New-Item -ItemType Directory -Force $backendTeste, $dados | Out-Null
 
 if ($Limpar -or $Exemplos) {
   if (Test-Path $arquivoPedidos) { Remove-Item $arquivoPedidos -Force }
+  if (Test-Path $arquivoContas) { Remove-Item $arquivoContas -Force }
   # Sobra de versões antigas deste script, que gravavam "pedidos.json " (com espaço no fim).
   cmd /c "del /f /q `"\\?\$arquivoPedidos `" 2>nul" | Out-Null
-  Escrever "Pedidos de teste apagados." "Yellow"
+  Escrever "Pedidos e contas de teste apagados." "Yellow"
 }
 
 # ---------- Backend de teste ----------
@@ -109,6 +112,7 @@ $varsBackend = @(
   "set `"PORT=8080`"",
   "set `"SITE_API_TOKEN=$token`"",
   "set `"PEDIDOS_PATH=$arquivoPedidos`"",
+  "set `"CONTAS_PATH=$arquivoContas`"",
   "set `"CSV_PATH=$csv`"",
   "set `"BACKUP_DIR=$(Join-Path $teste 'backups')`"",
   "set `"UPLOADS_DIR=$(Join-Path $teste 'uploads')`"",

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { contaDaRota } from "@/lib/conta-auth";
 import { idValido } from "@/lib/id-pedido";
-import { buscarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
+import { buscarPedido, listarPedidos, retiradaConfigurada } from "@/lib/pedidos-api";
 import { resumirPedido, type ResumoDoPedido } from "@/lib/resumo-pedido";
 
 const MAXIMO_IDS = 30;
@@ -31,7 +32,9 @@ function passouDoLimite(ip: string) {
  * POST /api/meus-pedidos  { ids: string[] }: devolve o RESUMO dos pedidos que o navegador guardou (sem telefone,
  * e-mail nem nome). O link de cada pedido já é secreto; aqui só se confere o id e se busca o pedido no backend, em
  * paralelo e tolerando falha de um deles (esse fica de fora, sem sair da lista do navegador).
- * Responde { ok, pedidos, removidos } (removidos = ids inválidos ou que não existem mais, para o navegador tirar),
+ * Com a conta conectada, junta os pedidos da conta (os feitos com ela e os ligados a ela; se a conta é verificada, também
+ * todos os do WhatsApp dela) e informa os ids deles em `daConta`, para a página não oferecer "Tirar da lista".
+ * Responde { ok, pedidos, removidos, daConta } (removidos = ids inválidos ou que não existem mais, para o navegador tirar),
  * ou { ok: false, erro } com 400/422 (corpo inválido ou mais de 30 ids), 429 (limite), 502 (backend fora do ar) ou 503.
  */
 export async function POST(request: Request) {
@@ -53,7 +56,16 @@ export async function POST(request: Request) {
   const validos = unicos.filter(idValido);
   const removidos = unicos.filter((id) => !idValido(id));
 
-  const buscas = await Promise.allSettled(validos.map((id) => buscarPedido(id)));
+  const conta = await contaDaRota();
+  const [buscas, daContaBruto] = await Promise.all([
+    Promise.allSettled(validos.map((id) => buscarPedido(id))),
+    conta
+      ? listarPedidos(undefined, { contaId: conta.id, ...(conta.verificadaEm ? { whatsapp: conta.whatsapp } : {}) }).then(
+          (lista) => lista,
+          () => null,
+        )
+      : Promise.resolve(null),
+  ]);
   const pedidos: ResumoDoPedido[] = [];
   let falhas = 0;
   buscas.forEach((b, n) => {
@@ -62,8 +74,22 @@ export async function POST(request: Request) {
     else pedidos.push(resumirPedido(b.value));
   });
 
-  // Se o backend não respondeu para nenhum dos pedidos, avisa a página (ela mostra "Tentar de novo").
-  if (validos.length > 0 && falhas === validos.length) return Response.json({ ok: false, erro: "falha" }, { status: 502 });
+  // Pedidos da conta que ainda não vieram pela lista do aparelho.
+  const daConta: string[] = [];
+  if (daContaBruto) {
+    const jaTem = new Set(pedidos.map((p) => p.id));
+    for (const p of daContaBruto) {
+      daConta.push(p.id);
+      if (!jaTem.has(p.id)) pedidos.push(resumirPedido(p));
+    }
+  }
 
-  return Response.json({ ok: true, pedidos, removidos });
+  // Se o backend não respondeu para nenhum dos pedidos (nem para os da conta), avisa a página (ela mostra "Tentar de novo").
+  const idsFalharam = validos.length > 0 && falhas === validos.length;
+  const listaDaContaFalhou = Boolean(conta) && daContaBruto === null;
+  if (conta ? listaDaContaFalhou && (validos.length === 0 || idsFalharam) : idsFalharam) {
+    return Response.json({ ok: false, erro: "falha" }, { status: 502 });
+  }
+
+  return Response.json({ ok: true, pedidos, removidos, daConta });
 }

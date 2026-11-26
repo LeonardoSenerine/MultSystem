@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { WhatsAppIcon } from "@/components/icones-marca";
 import { Logo } from "@/components/Logo";
 import { HorarioTexto } from "@/components/loja/HorarioTexto";
+import { useConta } from "@/lib/conta-cliente";
 import type { LinkNav } from "@/types";
 
 type MobileNavProps = {
@@ -23,6 +24,7 @@ const iconeBotao =
 /** Ícones do topo no celular + menu em tela cheia. */
 export function MobileNav({ links, whatsappHref, telefone, telefoneLink }: MobileNavProps) {
   const [aberto, setAberto] = useState(false);
+  const { conta } = useConta();
   const fecharRef = useRef<HTMLButtonElement>(null);
   const abrirRef = useRef<HTMLButtonElement>(null);
 
@@ -60,7 +62,7 @@ export function MobileNav({ links, whatsappHref, telefone, telefoneLink }: Mobil
 
   return (
     <div className="flex items-center gap-1 lg:hidden">
-      <IconesConta />
+      <IconesConta mostrarConta={false} />
       <button
         ref={abrirRef}
         type="button"
@@ -115,10 +117,19 @@ export function MobileNav({ links, whatsappHref, telefone, telefoneLink }: Mobil
                   Meus pedidos
                 </Link>
               </li>
+              <li className="menu-item border-b border-line" style={{ ["--i" as string]: links.length + 1 }}>
+                <Link
+                  href={conta ? "/conta" : "/conta/entrar"}
+                  onClick={fechar}
+                  className="flex min-h-14 items-center text-[22px] leading-7 font-bold tracking-tight text-ink hover:text-brand"
+                >
+                  {conta ? "Minha conta" : "Entrar"}
+                </Link>
+              </li>
             </ul>
           </nav>
 
-          <div className="menu-item mt-auto flex flex-col gap-3" style={{ ["--i" as string]: links.length + 1 }}>
+          <div className="menu-item mt-auto flex flex-col gap-3" style={{ ["--i" as string]: links.length + 2 }}>
             <Button href="/orcamento" onClick={fechar} variante="primario" tamanho="lg" larguraTotal>
               Pedir orçamento
             </Button>

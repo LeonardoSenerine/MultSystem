@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShoppingCart } from "lucide-react";
+import { Heart, ShoppingCart, UserRound } from "lucide-react";
 import { useAvisoDeMudanca } from "@/lib/animacoes";
 import { unidadesNoCarrinho, useCarrinho } from "@/lib/carrinho";
+import { useConta } from "@/lib/conta-cliente";
 import { useFavoritos } from "@/lib/favoritos";
 
 const icone = "relative grid size-11 place-items-center rounded-btn text-ink transition-colors hover:bg-tint hover:text-brand";
@@ -21,8 +22,12 @@ function Contador({ n, cor }: { n: number; cor: string }) {
   );
 }
 
-/** Favoritos e carrinho no topo, com a quantidade de cada um. O ícone balança quando entra algo. */
-export function IconesConta({ mostrarFavoritos = true }: { mostrarFavoritos?: boolean }) {
+/**
+ * Conta, favoritos e carrinho no topo, com a quantidade de cada um. O ícone balança quando entra algo. O ícone da
+ * pessoa abre /conta (conectado) ou /conta/entrar; no celular ele fica de fora (a conta está no menu).
+ */
+export function IconesConta({ mostrarFavoritos = true, mostrarConta = true }: { mostrarFavoritos?: boolean; mostrarConta?: boolean }) {
+  const { conta } = useConta();
   const favoritos = useFavoritos().length;
   const unidades = unidadesNoCarrinho(useCarrinho());
   const balancaCarrinho = useAvisoDeMudanca(unidades);
@@ -30,6 +35,12 @@ export function IconesConta({ mostrarFavoritos = true }: { mostrarFavoritos?: bo
 
   return (
     <>
+      {mostrarConta && (
+        <Link href={conta ? "/conta" : "/conta/entrar"} className={icone} aria-label={conta ? "Minha conta" : "Entrar na conta"}>
+          <UserRound aria-hidden className="size-[22px]" />
+          {conta && <span aria-hidden className="absolute top-2 right-2 size-2.5 rounded-full bg-[#00875a] ring-2 ring-white" />}
+        </Link>
+      )}
       {mostrarFavoritos && (
         <Link href="/favoritos" className={icone} aria-label={favoritos ? `Favoritos, ${favoritos} produtos` : "Favoritos"}>
           <Heart aria-hidden className={`size-[22px] ${pulaCoracao ? "coracao-pulsa" : ""}`} />

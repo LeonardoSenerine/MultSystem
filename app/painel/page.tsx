@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Campo, classeCampo } from "@/components/forms/campos";
 import { AtualizarSozinho } from "@/components/painel/AtualizarSozinho";
+import { NavegacaoDoPainel } from "@/components/painel/NavegacaoDoPainel";
 import { ListaDoHistorico, type DiaDoHistorico } from "@/components/painel/ListaDoHistorico";
 import { ListaDePedidos, type PedidoDoPainel } from "@/components/painel/ListaDePedidos";
 import { formatarPreco } from "@/lib/formato";
@@ -302,6 +303,7 @@ export default function PainelPage(props: PageProps<"/painel">) {
             </button>
           </form>
         </div>
+        <NavegacaoDoPainel atual="pedidos" />
         <Suspense fallback={<div aria-busy="true" aria-label="Carregando pedidos" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />}>
           <Conteudo searchParams={props.searchParams} />
         </Suspense>

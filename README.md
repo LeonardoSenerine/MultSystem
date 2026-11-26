@@ -75,6 +75,9 @@ Variáveis (só servidor; veja `.env.example`):
 | Vercel | `PAINEL_SEGREDO` | texto longo e aleatório que assina o cookie |
 | Discloud | `SITE_API_TOKEN` | texto longo e aleatório (obrigatória em produção) |
 | Discloud | `PEDIDOS_PATH` | arquivo JSON dos pedidos (padrão `./dados/pedidos.json`) |
+| Vercel | `CONTA_SEGREDO` | texto longo e aleatório (40+ caracteres) que assina o cookie da conta do cliente; trocar desconecta todo mundo |
+| Vercel | `BOTCONVERSA_ENTRADA_TOKEN` | segredo que o fluxo do BotConversa envia para confirmar troca de senha e verificação (veja "Conta do cliente") |
+| Discloud | `CONTAS_PATH` | arquivo JSON das contas (padrão `./dados/contas.json`); use uma pasta que sobreviva a reinícios |
 
 Sem `PEDIDOS_API_URL`/`PEDIDOS_API_TOKEN`, a rota responde 503 e o carrinho avisa para finalizar pelo WhatsApp.
 
@@ -106,20 +109,41 @@ Campos do JSON: `tipo` (`retirada_confirmada`, `retirada_pronta` ou `retirada_ca
 
 Quando o cliente altera um pedido já confirmado, o site avisa a loja com o evento `retirada_editada` (campo `resumo` com o que mudou).
 
+### Conta do cliente (WhatsApp + senha, sem código enviado pela loja)
+
+Plano e decisões do cliente em `docs/plano-conta-cliente.md`. Páginas `/conta/criar`, `/conta/entrar`, `/conta/esqueci` e `/conta` (Minha conta; só conectado), todas com `noindex` e bloqueadas no `robots.ts`. Cadastro com nome, WhatsApp, senha de 6 ou mais caracteres e confirmação. O objetivo é que os pedidos não se percam quando a pessoa limpa os dados do navegador: o pedido feito com a conta conectada grava o `contaId`, e "Meus pedidos" mostra os pedidos da conta em qualquer aparelho. Os pedidos que a pessoa já tinha no aparelho são ligados à conta no primeiro login, só se o WhatsApp do pedido for o mesmo da conta. Os pedidos antigos do número só aparecem depois que a conta é **verificada** (botão "Trazer meus pedidos antigos").
+
+- **Senha e sessão:** o site calcula o hash (`crypto.scrypt`, sal por senha, comparação em tempo constante) e o backend só guarda (`contas.json`, nunca a senha em texto). Cookie `conta` httpOnly, assinado com HMAC (`CONTA_SEGREDO`), 30 dias, com o id e a `versaoSenha`: trocar a senha derruba as sessões antigas. Junto vai o cookie `conta_ativa=1` (sem dados, legível pelo JavaScript) só para o navegador saber se vale perguntar ao servidor quem está conectado.
+- **Limites de tentativa (em memória):** login 5 erros por número e 20 por IP a cada 15 min, com 1 s de espera a cada erro; cadastro 5 por IP por hora; pedido de troca 3 por número por dia; código de recuperação 5 erros por número a cada 15 min; BotConversa 10 chamadas por número a cada 15 min.
+- **Esqueci a senha, dois caminhos sem custo e a qualquer hora:** (A) o **código de recuperação** `MULT-XXXX-XXXX`, mostrado uma vez no cadastro (e sempre que for usado ou trocado; "Minha conta" gera outro, pedindo a senha atual): a senha nova vale na hora e um código novo aparece; (B) a **confirmação pelo WhatsApp**: o site cria o pedido `T-4821` e a pessoa manda "Confirmar troca de senha T-4821" para a loja a partir do próprio número; o BotConversa chama o site e a troca é aprovada na hora. Se o bot estiver desligado, o pedido fica em `/painel/contas` (aba "Contas") e a loja aprova ou recusa, conferindo o número. A senha antiga vale até a confirmação, e o pedido expira em 48 h.
+- **Verificação da conta:** o mesmo mecanismo, com `V-1234` e a mensagem "Confirmar minha conta V-1234". No painel, o botão é "Confirmar conta".
+- **Excluir a conta** não existe no site: por enquanto o cliente pede à loja, que apaga a conta no `contas.json`. TODO (LGPD): tela de exclusão e de exportação dos dados.
+
+#### Passo a passo no BotConversa (confirmação automática)
+
+A rota é `POST https://<site>/api/botconversa/entrada`. Ela só aceita o segredo `BOTCONVERSA_ENTRADA_TOKEN`, no cabeçalho `X-Token` ou em `?token=`; sem ele responde 401. Recebe `{ "telefone": "...", "mensagem": "..." }`, procura `T-1234` ou `V-1234` na mensagem, confere que o número que enviou é o da conta do pedido e responde em JSON `{ "ok": true|false, "resposta": "texto para o cliente" }`.
+
+1. No BotConversa, crie um fluxo com gatilho por **palavra-chave**: "Confirmar troca de senha" e "Confirmar minha conta" (a mensagem do cliente traz o número do pedido depois do texto, então o gatilho deve valer para "contém").
+2. Primeira ação do fluxo: **requisição HTTP (webhook)**, método `POST`, URL `https://<site>/api/botconversa/entrada?token=<BOTCONVERSA_ENTRADA_TOKEN>` (ou o token no cabeçalho `X-Token`), corpo JSON `{ "telefone": "<telefone do contato>", "mensagem": "<última mensagem do contato>" }`, usando as variáveis do próprio BotConversa. Guarde o campo `resposta` do retorno numa variável.
+3. Segunda ação: **enviar mensagem** ao contato com o conteúdo da variável `resposta`.
+4. Confirme com o BotConversa que a resposta do bot, dada dentro da janela de atendimento aberta pelo próprio cliente, não gera cobrança no plano (a regra atual da Meta não cobra, mas vale conferir no plano contratado).
+5. Variáveis novas: `BOTCONVERSA_ENTRADA_TOKEN` e `CONTA_SEGREDO` na Vercel; `CONTAS_PATH` na Discloud. Sem o fluxo (ou com o bot desligado), tudo continua funcionando pelo painel.
+
+Observação: o WhatsApp pode entregar o telefone sem o 9 extra de celulares antigos. Se o número da conta não bater com o do remetente, o bot recusa e a loja confirma pelo painel.
 ### Ambiente de teste local
 
 No CMD, na pasta do projeto:
 
 ```
 teste-local              sobe o backend de pedidos (8080) e o site (3000) e abre o painel
-teste-local -Exemplos    apaga os pedidos de teste e cria 7 de exemplo (um em cada estado, com datas de retirada: hoje, atrasada, futuras)
+teste-local -Exemplos    apaga os pedidos e as contas de teste e cria 7 pedidos de exemplo (um em cada estado, com datas de retirada: hoje, atrasada, futuras)
 teste-local -Limpar      apaga os pedidos de teste
 teste-local -Parar       fecha o backend e o site de teste
 ```
 
 - O backend roda numa cópia em `.teste-local/backend` (fora do git). A cada execução o código de `Backend Multsystems\src` é copiado de novo, então o teste usa sempre a versão atual. Nada é instalado nem gravado na pasta do backend que vai para a Discloud.
-- Os pedidos de teste ficam em `.teste-local/dados/pedidos.json`.
-- Usa as variáveis de desenvolvimento do `.env.local` (`PEDIDOS_API_URL=http://localhost:8080`, `PEDIDOS_API_TOKEN`, `PAINEL_SENHA`, `PAINEL_SEGREDO`).
+- Os pedidos de teste ficam em `.teste-local/dados/pedidos.json` e as contas em `.teste-local/dados/contas.json`.
+- Usa as variáveis de desenvolvimento do `.env.local` (`PEDIDOS_API_URL=http://localhost:8080`, `PEDIDOS_API_TOKEN`, `PAINEL_SENHA`, `PAINEL_SEGREDO`, e `CONTA_SEGREDO` e `BOTCONVERSA_ENTRADA_TOKEN` para a conta do cliente). O BotConversa é simulado chamando `POST /api/botconversa/entrada` direto.
 - `scripts/pedidos-exemplo.mjs` só aceita backend local (`http://localhost`).
 
 ## Busca com sugestões ao vivo

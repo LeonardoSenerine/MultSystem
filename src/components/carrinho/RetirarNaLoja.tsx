@@ -7,6 +7,9 @@ import { avisarCarrinhoFinalizado } from "@/components/carrinho/SincronizarCarri
 import { EscolherDiaRetirada, NOME_CAMPO_DIA, retiradaDaEscolha, useDiasDeRetirada, useMinutoAtual, type EscolhaDia } from "@/components/carrinho/EscolherDiaRetirada";
 import { TituloDaParte } from "@/components/forms/TituloDaParte";
 import { Campo, ariaCampo, classeCampo, mascararTelefone } from "@/components/forms/campos";
+import { sairAction } from "@/lib/conta-actions";
+import { definirConta, useConta } from "@/lib/conta-cliente";
+import { formatarWhatsapp } from "@/lib/conta-regras";
 import { useBarraFixa } from "@/lib/barra-fixa";
 import { useCadastro } from "@/lib/cadastro";
 import { esvaziarCarrinho, totalDoCarrinho, unidadesNoCarrinho, type ItemCarrinho } from "@/lib/carrinho";
@@ -32,6 +35,7 @@ const MENSAGEM_ERRO: Record<number, string> = {
  */
 export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; aoConcluir: (pedido: PedidoFeito) => void }) {
   const cadastro = useCadastro();
+  const { conta } = useConta();
   // Minuto atual (estável dentro do minuto): a prévia do aviso e a lista de dias acompanham a hora sem piscar.
   const minuto = useMinutoAtual();
   const dias = useDiasDeRetirada();
@@ -71,8 +75,11 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
     const form = e.currentTarget;
     const d = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     const novos: Erros = {};
-    if (d.nome.trim().length < 2) novos.nome = "Informe seu nome.";
-    if (d.whatsapp.replace(/\D/g, "").length < 10) novos.whatsapp = "Informe o WhatsApp com DDD.";
+    // Conectado: nome e WhatsApp são os da conta (só leitura); o servidor também usa os da conta.
+    const nome = conta ? conta.nome : (d.nome ?? "").trim();
+    const whatsappDoCliente = conta ? formatarWhatsapp(conta.whatsapp) : (d.whatsapp ?? "").trim();
+    if (!conta && nome.length < 2) novos.nome = "Informe seu nome.";
+    if (!conta && whatsappDoCliente.replace(/\D/g, "").length < 10) novos.whatsapp = "Informe o WhatsApp com DDD.";
     if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) novos.email = "Informe um e-mail válido ou deixe em branco.";
     const retirada = dias ? retiradaDaEscolha(escolha, dias) : null;
     if (!retirada) novos.retirada = "Escolha o dia da retirada.";
@@ -88,7 +95,7 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cliente: { nome: d.nome.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim() },
+          cliente: { nome, whatsapp: whatsappDoCliente, email: d.email.trim() },
           itens: itens.map((i) => ({ codigo: i.codigo, nome: i.nome, quantidade: i.quantidade, preco: i.preco })),
           observacao: d.observacao.trim() || undefined,
           retirada,
@@ -144,32 +151,66 @@ export function RetirarNaLoja({ itens, aoConcluir }: { itens: ItemCarrinho[]; ao
 
           <TituloDaParte>1. Seus dados</TituloDaParte>
 
-          <Campo id={`${id}-nome`} rotulo="Seu nome" erro={erros.nome}>
-            <input
-              id={`${id}-nome`}
-              name="nome"
-              autoComplete="name"
-              enterKeyHint="next"
-              defaultValue={cadastro?.nome ?? ""}
-              className={`${classeCampo} h-12`}
-              {...ariaCampo(`${id}-nome`, erros.nome)}
-            />
-          </Campo>
-          <Campo id={`${id}-whatsapp`} rotulo="WhatsApp com DDD" erro={erros.whatsapp}>
-            <input
-              id={`${id}-whatsapp`}
-              name="whatsapp"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              enterKeyHint="next"
-              placeholder="(11) 99999-9999"
-              defaultValue={cadastro?.whatsapp ?? ""}
-              onInput={(e) => mascararTelefone(e.currentTarget)}
-              className={`${classeCampo} h-12`}
-              {...ariaCampo(`${id}-whatsapp`, erros.whatsapp)}
-            />
-          </Campo>
+          {conta ? (
+            <div className="rounded-btn bg-white px-4 py-3 ring-1 ring-line">
+              <dl className="grid gap-1 text-body">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <dt className="text-small font-semibold text-muted">Seu nome</dt>
+                  <dd className="font-bold text-ink [overflow-wrap:anywhere]">{conta.nome}</dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <dt className="text-small font-semibold text-muted">WhatsApp</dt>
+                  <dd className="font-bold text-ink tabular-nums">{formatarWhatsapp(conta.whatsapp)}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                onClick={async () => {
+                  await sairAction();
+                  definirConta(null);
+                }}
+                className="mt-1 inline-flex min-h-11 items-center text-small font-bold text-brand underline-offset-2 hover:underline"
+              >
+                Não é você? Sair
+              </button>
+            </div>
+          ) : (
+            <>
+              <Campo id={`${id}-nome`} rotulo="Seu nome" erro={erros.nome}>
+                <input
+                  id={`${id}-nome`}
+                  name="nome"
+                  autoComplete="name"
+                  enterKeyHint="next"
+                  defaultValue={cadastro?.nome ?? ""}
+                  className={`${classeCampo} h-12`}
+                  {...ariaCampo(`${id}-nome`, erros.nome)}
+                />
+              </Campo>
+              <Campo id={`${id}-whatsapp`} rotulo="WhatsApp com DDD" erro={erros.whatsapp}>
+                <input
+                  id={`${id}-whatsapp`}
+                  name="whatsapp"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  enterKeyHint="next"
+                  placeholder="(11) 99999-9999"
+                  defaultValue={cadastro?.whatsapp ?? ""}
+                  onInput={(e) => mascararTelefone(e.currentTarget)}
+                  className={`${classeCampo} h-12`}
+                  {...ariaCampo(`${id}-whatsapp`, erros.whatsapp)}
+                />
+              </Campo>
+              <p className="text-small text-muted">
+                Tem conta?{" "}
+                <Link href="/conta/entrar?proximo=/carrinho" className="font-bold text-brand hover:underline">
+                  Entrar
+                </Link>{" "}
+                para os pedidos ficarem guardados.
+              </p>
+            </>
+          )}
           <Campo id={`${id}-email`} rotulo="E-mail" opcional erro={erros.email}>
             <input
               id={`${id}-email`}

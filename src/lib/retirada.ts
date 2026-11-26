@@ -53,6 +53,8 @@ export type Pedido = {
   retirada?: RetiradaPedido;
   /** Quando o cliente editou o pedido já confirmado; some quando o estado muda. */
   editadoPeloClienteEm?: string;
+  /** Conta do cliente a que o pedido pertence (feito com ela conectada, ou ligado depois). */
+  contaId?: string;
 };
 
 /**

@@ -29,7 +29,8 @@ export function retiradaConfigurada() {
 
 export { idValido };
 
-async function chamar<T>(caminho: string, init: RequestInit = {}): Promise<T> {
+/** Chamada genérica ao backend (usada também por `contas-api.ts`). Só servidor. */
+export async function chamar<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   const base = process.env.PEDIDOS_API_URL?.trim().replace(/\/$/, "");
   const token = process.env.PEDIDOS_API_TOKEN?.trim();
   if (!base || !token) throw new ErroPedidosApi(503, "Retirada não configurada");
@@ -60,11 +61,24 @@ export type NovoPedido = {
   observacao?: string;
   aviso: TipoAviso;
   retirada?: RetiradaPedido;
+  /** Conta do cliente, quando o pedido sai com ela conectada. */
+  contaId?: string;
 };
 
 export const criarPedido = (novo: NovoPedido) => chamar<Pedido>("/pedidos", { method: "POST", body: JSON.stringify(novo) });
 
-export const listarPedidos = (status?: StatusPedido) => chamar<Pedido[]>(`/pedidos${status ? `?status=${status}` : ""}`);
+/**
+ * Lista os pedidos, mais novos primeiro. Com `dono`, só os de uma conta: os ligados a `contaId` OU feitos com o
+ * `whatsapp` (só dígitos, com 55). Quem chama decide se o número pode ser usado (só para conta verificada).
+ */
+export function listarPedidos(status?: StatusPedido, dono?: { contaId?: string; whatsapp?: string }) {
+  const p = new URLSearchParams();
+  if (status) p.set("status", status);
+  if (dono?.contaId) p.set("contaId", dono.contaId);
+  if (dono?.whatsapp) p.set("whatsapp", dono.whatsapp);
+  const consulta = p.toString();
+  return chamar<Pedido[]>(`/pedidos${consulta ? `?${consulta}` : ""}`);
+}
 
 /** Devolve null se o pedido não existe (ou se o id não tem o formato certo). */
 export async function buscarPedido(id: string): Promise<Pedido | null> {

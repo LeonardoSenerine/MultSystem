@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { enviarParaBotConversa, normalizarTelefone, urlDoSite } from "@/lib/botconversa";
+import { contaDaRota } from "@/lib/conta-auth";
+import { formatarWhatsapp } from "@/lib/conta-regras";
 import { ErroPedidosApi, criarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
 import { avisoDoPedido, dataDeRetiradaValida } from "@/lib/retirada";
 
@@ -48,6 +50,8 @@ function passouDoLimite(ip: string) {
 /**
  * POST /api/retirada: cria o pedido de retirada na loja no backend e avisa a loja pelo BotConversa.
  * Os preços vêm do carrinho do cliente: a loja os confere na hora de confirmar (por isso o painel avisa).
+ * Com a conta conectada (cookie `conta`), o pedido sai com o nome e o WhatsApp da conta (os do formulário são
+ * ignorados) e grava o `contaId`.
  * Responde { ok, id, codigo, retirada, aviso } ou { ok: false, erro } com 422 (dados; erro "data" quando o dia de retirada não vale mais), 429 (muitos pedidos),
  * 502 (backend fora do ar) ou 503 (retirada não configurada).
  */
@@ -63,7 +67,12 @@ export async function POST(request: Request) {
   const resultado = retiradaSchema.safeParse(corpo);
   if (!resultado.success) return Response.json({ ok: false, erro: "invalido" }, { status: 422 });
 
-  const { cliente, itens, observacao, retirada } = resultado.data;
+  const { itens, observacao, retirada } = resultado.data;
+  // Conectado: quem manda é a conta (o navegador não escolhe de quem é o pedido).
+  const conta = await contaDaRota();
+  const cliente = conta
+    ? { nome: conta.nome, whatsapp: formatarWhatsapp(conta.whatsapp), email: resultado.data.cliente.email }
+    : resultado.data.cliente;
   const agora = new Date();
   // O dia pode ter deixado de valer (a pessoa deixou o formulário aberto): o carrinho recalcula a lista.
   if (!dataDeRetiradaValida(retirada.data, agora)) return Response.json({ ok: false, erro: "data" }, { status: 422 });
@@ -80,6 +89,7 @@ export async function POST(request: Request) {
       ...(observacao ? { observacao } : {}),
       aviso: aviso.tipo,
       retirada,
+      ...(conta ? { contaId: conta.id } : {}),
     });
   } catch (erro) {
     console.error("[retirada] falha ao criar o pedido", erro instanceof ErroPedidosApi ? `${erro.status} ${erro.message}` : erro);
