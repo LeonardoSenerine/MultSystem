@@ -130,6 +130,16 @@ A rota é `POST https://<site>/api/botconversa/entrada`. Ela só aceita o segred
 5. Variáveis novas: `BOTCONVERSA_ENTRADA_TOKEN` e `CONTA_SEGREDO` na Vercel; `CONTAS_PATH` na Discloud. Sem o fluxo (ou com o bot desligado), tudo continua funcionando pelo painel.
 
 Observação: o WhatsApp pode entregar o telefone sem o 9 extra de celulares antigos. Se o número da conta não bater com o do remetente, o bot recusa e a loja confirma pelo painel.
+### Publicação e cópia de segurança
+
+- **Passo a passo completo** (conta da Discloud, variáveis da Vercel, BotConversa e DNS na Locaweb): `docs/publicacao.md`.
+- **Pacote do backend para a Discloud:** em `Backend Multsystems`, `empacotar-discloud.ps1` gera `pacote-discloud\multsystems-api.zip`
+  (com `discloud.config` e `.env` de produção) e um arquivo de segredos para a Vercel. Nada é enviado por ele.
+- **Backup dos pedidos e das contas:** o backend guarda uma cópia por dia (últimas 30) e oferece, só para o administrador,
+  `GET /api/backup`, `GET /api/backup/atual/:tipo`, `POST /api/backup/agora` e `PUT /api/backup/restaurar/:tipo`.
+  `scripts/baixar-backup.ps1 -Url https://<app>.discloud.app` baixa os dois arquivos para o seu computador e, com `-Restaurar`,
+  coloca de volta (sem `-Forcar` não substitui dados existentes). Baixe antes de cada novo envio do backend.
+
 ### Ambiente de teste local
 
 No CMD, na pasta do projeto:
