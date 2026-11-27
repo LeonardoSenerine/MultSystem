@@ -7,8 +7,9 @@
  * Para acrescentar um dia, é só pôr uma linha com a data no formato "AAAA-MM-DD". Para um período, use `de` e `ate`
  * (os dois dias entram). Sábados e domingos já não têm retirada, então só importam os dias de semana.
  *
+ * Recesso de fim de ano CONFIRMADO pelo cliente em 27/11/2026: fechada de 24/12/2026 a 03/01/2027, volta em 04/01.
+ *
  * TODO: dado real. Confirmar com a Multsystems:
- *  - o recesso de fim de ano (aqui: 24/12/2026 a 03/01/2027, como no aviso que a loja enviou; volta em 04/01);
  *  - se a loja fecha em Carnaval (08 e 09/02/2027) e Corpus Christi (27/05/2027), que são pontos facultativos;
  *  - os feriados municipais de Itatiba.
  */
