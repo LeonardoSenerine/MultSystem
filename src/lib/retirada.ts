@@ -6,6 +6,7 @@
  * a sexta, das 8h às 17h30, no horário de Brasília, mesmo nos sábados em que a loja ainda abre (até 12/12).
  */
 import { CircleCheck, CircleX, Inbox, PackageCheck, Store, type LucideIcon } from "lucide-react";
+import { datasSemAtendimento, periodoSemAtendimento } from "@/data/dias-sem-atendimento";
 import { funcionamento, horaTexto } from "@/data/horario-loja";
 import { formatarPreco } from "@/lib/formato";
 
@@ -150,11 +151,10 @@ const ABRE = SEMANA.abre ?? 8 * 60;
 const FECHA = SEMANA.fecha ?? 17 * 60 + 30;
 
 /**
- * Feriados em que a retirada não vale, no formato "AAAA-MM-DD".
- * TODO: feriados ficaram fora desta primeira versão. Quando o cliente passar a lista, é só preencher aqui;
- * um feriado em dia de semana é tratado como dia sem atendimento.
+ * Dias em que a retirada não vale ("AAAA-MM-DD"): recesso e feriados, da lista única de src/data/dias-sem-atendimento.ts.
+ * Um feriado em dia de semana é tratado como dia sem atendimento.
  */
-const FERIADOS: readonly string[] = [];
+const FERIADOS: readonly string[] = datasSemAtendimento();
 
 const NOMES_DIA_LONGO = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"] as const;
 
@@ -268,27 +268,39 @@ export const hojeEmBrasilia = (instante: Date) => emBrasilia(instante).data;
 
 /** Próximo dia útil depois de hoje: quantos dias à frente e o dia da semana. */
 function proximoDiaUtilDepois(agora: EmBrasilia) {
-  for (let i = 1; i <= 14; i++) {
+  for (let i = 1; i <= 40; i++) {
     const dia = (agora.dia + i) % 7;
     if (ehDiaUtil(dia, somarDias(agora.data, i))) return { daqui: i, dia };
   }
   return { daqui: 1, dia: (agora.dia + 1) % 7 };
 }
 
-/** "amanhã" ou o nome do dia ("segunda-feira"). */
-const nomeDoDia = (daqui: number, dia: number) => (daqui === 1 ? "amanhã" : NOMES_DIA_LONGO[dia]);
+/**
+ * "amanhã", o nome do dia ("segunda-feira") quando é daqui a poucos dias ou, num recesso ou feriado longo, o dia
+ * completo ("segunda-feira, 04/01"), para não dizer "segunda-feira" quando ela está a duas semanas.
+ */
+function nomeDoDia(daqui: number, dia: number, data: string): string {
+  if (daqui === 1) return "amanhã";
+  return daqui <= 4 ? NOMES_DIA_LONGO[dia] : rotulosDaData(data).rotuloLongo;
+}
+
+/** Dia útil seguinte a hoje, já com o nome pronto: { nome, data, daqui }. */
+function voltaDaLoja(agora: EmBrasilia) {
+  const { daqui, dia } = proximoDiaUtilDepois(agora);
+  const data = somarDias(agora.data, daqui);
+  return { daqui, dia, data, nome: nomeDoDia(daqui, dia, data) };
+}
 
 /**
  * Quando a loja volta a atender para retirada: null se está atendendo agora, senão algo como
- * "hoje, às 8h", "amanhã, às 8h" ou "segunda-feira, às 8h".
+ * "hoje, às 8h", "amanhã, às 8h" ou "segunda-feira, às 8h" (ou "segunda-feira, 04/01, às 8h" depois de um recesso).
  */
 export function proximaAberturaDaRetirada(instante: Date): string | null {
   const agora = emBrasilia(instante);
   const util = ehDiaUtil(agora.dia, agora.data);
   if (util && agora.minutos >= ABRE && agora.minutos < FECHA) return null;
   if (util && agora.minutos < ABRE) return `hoje, às ${horaTexto(ABRE)}`;
-  const { daqui, dia } = proximoDiaUtilDepois(agora);
-  return `${nomeDoDia(daqui, dia)}, às ${horaTexto(ABRE)}`;
+  return `${voltaDaLoja(agora).nome}, às ${horaTexto(ABRE)}`;
 }
 
 export type AvisoDoPedido = {
@@ -308,15 +320,30 @@ const HORARIO_TEXTO = `seg a sex, ${horaTexto(ABRE)} às ${horaTexto(FECHA)}`;
 export function avisoDoPedido(instante: Date): AvisoDoPedido {
   const agora = emBrasilia(instante);
   const util = ehDiaUtil(agora.dia, agora.data);
-  const seguinte = proximoDiaUtilDepois(agora);
+  const volta = voltaDaLoja(agora);
+  const fimDeSemana = agora.dia === 0 || agora.dia === 6;
+  const fechado = periodoSemAtendimento(agora.data);
+  // No fim de semana comum a loja volta na segunda (sábado: daqui a 2 dias; domingo: amanhã).
+  const segundaComum = volta.dia === 1 && volta.daqui === (agora.dia === 6 ? 2 : 1);
+  const quandoVolta = volta.nome === "amanhã" ? "amanhã" : volta.nome.includes(",") ? `em ${volta.nome}` : `na ${volta.nome}`;
 
-  if (agora.dia === 0 || agora.dia === 6) {
+  // Loja fechada por recesso ou feriado (num dia de semana), ou fim de semana cuja segunda-feira também é feriado.
+  if (fimDeSemana ? !segundaComum : Boolean(fechado)) {
+    return {
+      tipo: fimDeSemana ? "fim-de-semana" : "fora-do-horario",
+      titulo: "Pedido recebido com a loja fechada",
+      texto: `Recebemos seu pedido. ${fechado ? `A loja está fechada hoje (${fechado.motivo}).` : "A loja não abre na segunda-feira."} Os pedidos são verificados quando voltamos, ${quandoVolta}, e confirmamos pelo WhatsApp. A retirada é feita só no horário de funcionamento (${HORARIO_TEXTO}).`,
+      proximoDiaUtil: volta.nome,
+    };
+  }
+
+  if (fimDeSemana) {
     return {
       tipo: "fim-de-semana",
       titulo: "Pedido recebido no fim de semana",
       texto:
         "Pedidos feitos no sábado ou no domingo são verificados na segunda-feira de manhã.",
-      proximoDiaUtil: NOMES_DIA_LONGO[seguinte.dia],
+      proximoDiaUtil: NOMES_DIA_LONGO[volta.dia],
     };
   }
 
@@ -331,8 +358,8 @@ export function avisoDoPedido(instante: Date): AvisoDoPedido {
 
   // Dia útil antes das 8h: a loja olha hoje de manhã. Depois das 17h30 (ou feriado): próximo dia útil.
   const hoje = util && agora.minutos < ABRE;
-  const proximo = hoje ? "hoje" : nomeDoDia(seguinte.daqui, seguinte.dia);
-  const complemento = hoje ? "" : ` Seu pedido será verificado ${proximo === "amanhã" ? "amanhã" : `na ${proximo}`} de manhã.`;
+  const proximo = hoje ? "hoje" : volta.nome;
+  const complemento = hoje ? "" : ` Seu pedido será verificado ${quandoVolta} de manhã.`;
   return {
     tipo: "fora-do-horario",
     titulo: "Pedido recebido fora do horário",
