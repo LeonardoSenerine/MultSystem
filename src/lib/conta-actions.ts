@@ -3,7 +3,7 @@
 /*
  * Ações do servidor da conta do cliente: criar, entrar, sair, alterar a senha, código de recuperação, "esqueci a
  * senha" (pelo código ou pela confirmação no WhatsApp) e "trazer meus pedidos antigos".
- * Proteções (em memória, veja `limite.ts`): login 5 erros por número e 20 por IP a cada 15 min, com 1 s de espera
+ * Proteções (no backend): login 5 erros por número e 20 por IP a cada 15 min, com 1 s de espera
  * a cada erro; cadastro 5 por IP por hora; pedido de troca 3 por número por dia; código de recuperação 5 erros por
  * número a cada 15 min. Nada aqui grava em log a senha, o hash nem o código de recuperação.
  */
@@ -28,15 +28,17 @@ import {
   trocarRecuperacaoNoBackend,
   trocarSenhaNoBackend,
 } from "@/lib/contas-api";
-import { criarLimitador, esperar } from "@/lib/limite";
+import {
+  consumirLimite,
+  limiteBloqueado,
+  loginBloqueado,
+  registrarFalhaLogin,
+  registrarLimite,
+  zerarFalhasLogin,
+  zerarLimite,
+} from "@/lib/limite-api";
+import { esperar } from "@/lib/limite";
 import { ErroPedidosApi, idValido } from "@/lib/pedidos-api";
-
-const MINUTO = 60_000;
-const loginPorNumero = criarLimitador("login-numero", 15 * MINUTO, 5);
-const loginPorIp = criarLimitador("login-ip", 15 * MINUTO, 20);
-const cadastroPorIp = criarLimitador("cadastro-ip", 60 * MINUTO, 5);
-const trocaPorNumero = criarLimitador("troca-numero", 24 * 60 * MINUTO, 3);
-const codigoPorNumero = criarLimitador("codigo-numero", 15 * MINUTO, 5);
 
 const MUITAS_TENTATIVAS = "Muitas tentativas. Tente de novo em alguns minutos.";
 const SEM_SERVIDOR = "Não foi possível falar com o servidor agora. Tente de novo.";
@@ -77,10 +79,8 @@ export async function criarContaAction(dados: {
   if (Object.keys(campos).length > 0) return { ok: false, campos };
 
   const ip = await ipDoPedido();
-  if (cadastroPorIp.bloqueado(ip)) return { ok: false, erro: "Muitos cadastros por aqui. Tente de novo mais tarde." };
-  cadastroPorIp.registrar(ip);
-
   try {
+    if (!(await consumirLimite("cadastro-ip", ip))) return { ok: false, erro: "Muitos cadastros por aqui. Tente de novo mais tarde." };
     const codigo = gerarCodigoRecuperacao();
     const [senhaHash, recuperacaoHash] = await Promise.all([hashDaSenha(senha), hashDaSenha(codigo)]);
     const conta = await criarContaNoBackend({ nome, whatsapp: digitosDoWhatsapp(whatsapp), senhaHash, recuperacaoHash });
@@ -103,18 +103,17 @@ export async function entrarAction(dados: { whatsapp: string; senha: string }): 
 
   const numero = digitosDoWhatsapp(whatsapp);
   const ip = await ipDoPedido();
-  if (loginPorNumero.bloqueado(numero) || loginPorIp.bloqueado(ip)) return { ok: false, erro: MUITAS_TENTATIVAS };
 
   try {
+    if (await loginBloqueado(numero, ip)) return { ok: false, erro: MUITAS_TENTATIVAS };
     const conta = await buscarContaPorWhatsapp(numero);
     const confere = conta ? await senhaConfereComHash(senha, conta.senhaHash) : await conferirContraNada(senha);
     if (!conta || !confere) {
-      loginPorNumero.registrar(numero);
-      loginPorIp.registrar(ip);
+      await registrarFalhaLogin(numero, ip);
       await esperar(1000);
       return { ok: false, erro: "WhatsApp ou senha incorretos." };
     }
-    loginPorNumero.zerar(numero);
+    await zerarFalhasLogin(numero);
     await gravarSessao(conta);
     return { ok: true, conta: paraCliente(conta) };
   } catch (erro) {
@@ -141,14 +140,14 @@ export async function alterarSenhaAction(dados: { atual: string; nova: string; c
   if (regras.confirmar) campos.confirmar = regras.confirmar;
   if (Object.keys(campos).length > 0) return { ok: false, campos };
 
-  if (loginPorNumero.bloqueado(conta.whatsapp)) return { ok: false, erro: MUITAS_TENTATIVAS };
   try {
+    if (await loginBloqueado(conta.whatsapp)) return { ok: false, erro: MUITAS_TENTATIVAS };
     if (!(await senhaConfereComHash(atual, conta.senhaHash))) {
-      loginPorNumero.registrar(conta.whatsapp);
+      await registrarFalhaLogin(conta.whatsapp);
       await esperar(1000);
       return { ok: false, campos: { atual: "Senha atual incorreta." } };
     }
-    loginPorNumero.zerar(conta.whatsapp);
+    await zerarFalhasLogin(conta.whatsapp);
     const nova2 = await trocarSenhaNoBackend(conta.id, { senhaHash: await hashDaSenha(nova), versaoEsperada: conta.versaoSenha });
     // A troca vale na hora e derruba as outras sessões; esta continua, com a versão nova.
     await gravarSessao(nova2);
@@ -163,14 +162,14 @@ export async function novoCodigoAction(dados: { senha: string }): Promise<{ ok: 
   if (!conta) return { ok: false, erro: SEM_SESSAO, semSessao: true };
   const senha = String(dados.senha ?? "").slice(0, 200);
   if (!senha) return { ok: false, campos: { senha: "Informe a senha atual." } };
-  if (loginPorNumero.bloqueado(conta.whatsapp)) return { ok: false, erro: MUITAS_TENTATIVAS };
   try {
+    if (await loginBloqueado(conta.whatsapp)) return { ok: false, erro: MUITAS_TENTATIVAS };
     if (!(await senhaConfereComHash(senha, conta.senhaHash))) {
-      loginPorNumero.registrar(conta.whatsapp);
+      await registrarFalhaLogin(conta.whatsapp);
       await esperar(1000);
       return { ok: false, campos: { senha: "Senha incorreta." } };
     }
-    loginPorNumero.zerar(conta.whatsapp);
+    await zerarFalhasLogin(conta.whatsapp);
     const codigo = gerarCodigoRecuperacao();
     // Guarda o hash do código novo; o anterior deixa de valer.
     const atualizada = await trocarRecuperacaoNoBackend(conta.id, await hashDaSenha(codigo));
@@ -201,18 +200,17 @@ export async function recuperarComCodigoAction(dados: {
   if (Object.keys(campos).length > 0) return { ok: false, campos };
 
   const numero = digitosDoWhatsapp(whatsapp);
-  if (codigoPorNumero.bloqueado(numero)) return { ok: false, erro: MUITAS_TENTATIVAS };
-
   try {
+    if (await limiteBloqueado("codigo-numero", numero)) return { ok: false, erro: MUITAS_TENTATIVAS };
     const conta = await buscarContaPorWhatsapp(numero);
     const codigo = normalizarCodigoRecuperacao(String(dados.codigo));
     const confere = conta && codigo ? await senhaConfereComHash(codigo, conta.recuperacaoHash) : await conferirContraNada(String(dados.codigo));
     if (!conta || !confere) {
-      codigoPorNumero.registrar(numero);
+      await registrarLimite("codigo-numero", numero);
       await esperar(1000);
       return { ok: false, erro: "WhatsApp ou código de recuperação incorretos." };
     }
-    codigoPorNumero.zerar(numero);
+    await zerarLimite("codigo-numero", numero);
     const novoCodigo = gerarCodigoRecuperacao();
     const [senhaHash, recuperacaoHash] = await Promise.all([hashDaSenha(nova), hashDaSenha(novoCodigo)]);
     await trocarSenhaNoBackend(conta.id, { senhaHash, versaoEsperada: conta.versaoSenha, recuperacaoHash });
@@ -239,12 +237,10 @@ export async function pedirTrocaAction(dados: { whatsapp: string; nova: string; 
   if (Object.keys(campos).length > 0) return { ok: false, campos };
 
   const numero = digitosDoWhatsapp(whatsapp);
-  if (trocaPorNumero.bloqueado(numero)) {
-    return { ok: false, erro: "Você já pediu a troca 3 vezes hoje. Tente amanhã ou use o código de recuperação." };
-  }
-  trocaPorNumero.registrar(numero);
-
   try {
+    if (!(await consumirLimite("troca-numero", numero))) {
+      return { ok: false, erro: "Você já pediu a troca 3 vezes hoje. Tente amanhã ou use o código de recuperação." };
+    }
     const [senhaHash, conta] = await Promise.all([hashDaSenha(nova), buscarContaPorWhatsapp(numero)]);
     if (!conta) return { ok: true, numero: `T-${crypto.randomInt(1000, 10000)}` };
     const pedido = await criarTrocaNoBackend(conta.id, senhaHash);

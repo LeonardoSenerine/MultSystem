@@ -19,7 +19,7 @@ Esta etapa vem **depois** do `docs/plano-historico.md`, que cria o "Meus pedidos
   - login: 5 erros por número a cada 15 min e 20 por IP a cada 15 min, com 1 s de espera a cada erro;
   - cadastro: 5 por IP a cada hora;
   - pedido de troca: 3 por número por dia.
-  - Tudo em memória, no padrão de `deveEnviar` e de `/api/retirada`.
+  - Os contadores ficam no processo do backend na Discloud. Um reinício do processo zera as janelas em andamento.
 - **Sessão:** cookie `conta` httpOnly, assinado com HMAC (`CONTA_SEGREDO`), válido por 30 dias, no mesmo modelo do `painel-auth.ts`. Ele leva o id da conta e a `versaoSenha`. Trocar a senha incrementa a versão e derruba as sessões antigas.
 - **Número já cadastrado:** quem tenta criar outra conta com ele vê "Já existe uma conta com este WhatsApp", com os botões "Entrar" e "Esqueci a senha".
 

@@ -25,6 +25,8 @@ Isso cria `Backend Multsystems\pacote-discloud\`:
 
 - `multsystems-api.zip`: o que vai para a Discloud (código, `produtos.csv` atual, `discloud.config` e um `.env` de produção
   com as senhas já preenchidas). **Não** vão as 4.700 cópias antigas do CSV, o `node_modules` nem o seu `.env` atual.
+- O pacote inclui `/api/limites`, necessário para o login, cadastro, recuperação de conta, retirada, edição de pedido,
+  BotConversa e Meus pedidos do site. Envie esta versão do backend antes de publicar o site atualizado.
 - `SEGREDOS-NAO-COMPARTILHAR.txt`: os valores que você coloca na Vercel (passo 3) e os logins do backend. **Guarde num
   gerenciador de senhas e apague o arquivo.**
 
@@ -40,6 +42,8 @@ então o envio automático do CSV continua com as mesmas credenciais. O endereç
 3. Confira no navegador:
    - `https://<id>.discloud.app/api/health` responde `ok`;
    - `https://<id>.discloud.app/api/produtos` mostra os produtos.
+   - As ações do site que usam limites só funcionam depois que o novo backend estiver no ar; esses contadores são mantidos
+     na memória do processo e zeram quando ele reinicia.
 4. **Teste se os dados sobrevivem a um novo envio** (a Discloud pode apagar a pasta do app a cada envio):
    1. faça um pedido de teste pelo site (passo 3);
    2. baixe os dados: `scripts\baixar-backup.ps1` (veja a seção 6);

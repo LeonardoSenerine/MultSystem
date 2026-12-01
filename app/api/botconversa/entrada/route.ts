@@ -1,7 +1,7 @@
 import { normalizarTelefone } from "@/lib/botconversa";
 import { textosIguais } from "@/lib/conta-seguranca";
 import { buscarPendencia, resolverPendencia } from "@/lib/contas-api";
-import { criarLimitador } from "@/lib/limite";
+import { consumirLimite } from "@/lib/limite-api";
 import { ErroPedidosApi, retiradaConfigurada } from "@/lib/pedidos-api";
 
 /*
@@ -13,8 +13,6 @@ import { ErroPedidosApi, retiradaConfigurada } from "@/lib/pedidos-api";
  * Corpo: { telefone, mensagem }. Responde SEMPRE em JSON { ok, resposta }: o fluxo manda `resposta` ao cliente.
  * Status: 200 (resultado normal, certo ou não), 400 (corpo inválido), 401 (sem token), 429 (limite), 503 (sem backend).
  */
-
-const limitePorNumero = criarLimitador("botconversa-entrada", 15 * 60_000, 10);
 
 const RESPOSTA = {
   trocaFeita: "Pronto! Sua nova senha já vale. Entre no site com ela.",
@@ -49,8 +47,14 @@ export async function POST(request: Request) {
 
   // Quem manda, já normalizado (só dígitos, com 55): é a chave do limite e da conferência com a conta.
   const remetente = normalizarTelefone(telefone).slice(1);
-  if (limitePorNumero.bloqueado(remetente)) return Response.json({ ok: false, resposta: RESPOSTA.muitas }, { status: 429 });
-  limitePorNumero.registrar(remetente);
+  try {
+    if (!(await consumirLimite("botconversa-entrada", remetente))) {
+      return Response.json({ ok: false, resposta: RESPOSTA.muitas }, { status: 429 });
+    }
+  } catch (erro) {
+    console.error("[botconversa-entrada] falha ao consultar limite", erro instanceof ErroPedidosApi ? `${erro.status} ${erro.message}` : "erro inesperado");
+    return Response.json({ ok: false, resposta: "Não foi possível confirmar agora. Tente de novo em instantes." }, { status: 502 });
+  }
 
   // O pedido: T-1234 (troca de senha) ou V-1234 (verificação da conta), em qualquer lugar da mensagem.
   const achado = /\b([TV])-(\d{4})\b/i.exec(mensagem);

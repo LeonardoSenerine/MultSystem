@@ -23,7 +23,7 @@ Documento para passar a outra pessoa ou ferramenta. Está tudo no repositório `
 
 ## 2. Nada foi publicado ainda
 
-- **11 commits locais não enviados** (`git rev-list origin/main..HEAD`). O usuário faz o push sozinho (digita o login do GitHub): `"%LOCALAPPDATA%\Programs\MinGit\cmd\git.exe" -C "C:\Users\tecnico1\Desktop\Projeto-site" push`.
+- **12 commits locais não enviados** (`git rev-list origin/main..HEAD`). O usuário faz o push sozinho (digita o login do GitHub): `"%LOCALAPPDATA%\Programs\MinGit\cmd\git.exe" -C "C:\Users\tecnico1\Desktop\Projeto-site" push`.
 - O backend novo **não está na Discloud**. A Vercel publica a `main` sozinha ao receber o push: crie as variáveis ANTES do push (seção 3).
 - 4 fotos soltas na raiz do projeto (`Piscina-e-Floresta-Ecologie-...jpg`, etc.) **não são do site**: não foram commitadas; apagar ou mover.
 
@@ -48,13 +48,14 @@ Documento para passar a outra pessoa ou ferramenta. Está tudo no repositório `
 
 ## 5. Pendências de código (ordem de importância)
 
-1. **Limites de tentativa no backend.** Hoje ficam na memória do servidor da Vercel (`src/lib/limite.ts`), que roda em várias instâncias: fraco contra tentativa de adivinhar senha. Mover para o backend (Discloud, processo único), mantendo o mesmo comportamento: login 5 erros/número e 20/IP a cada 15 min, cadastro 5/IP/hora, pedidos de troca 3/número/dia, retirada 5/IP/10 min, BotConversa 10/número/15 min, "meus pedidos" 20/IP/10 min.
-2. **Preços do pedido.** `/api/retirada` aceita o preço enviado pelo carrinho (`app/api/retirada/route.ts`). O servidor deveria buscar o preço no catálogo pelo código e usar o dele; opcionalmente checar estoque. Hoje o painel só avisa "conferir preço e estoque".
-3. **Botão "Excluir conta" no painel.** A Política de Privacidade promete exclusão a pedido; hoje seria manual no `contas.json`. Backend: `DELETE` da conta e remoção do `contaId` dos pedidos; site: ação no painel com confirmação.
-4. **Testes que faltaram:** celular de verdade (os testes foram em janelas simuladas), clique em "Carregar mais" no painel, 409 por interface no painel, abertura real do WhatsApp a partir do painel, `/api/retirada` sem `PEDIDOS_API_URL` (503) por execução, página do pedido em 768 px.
-5. Notificação de pedido novo para a loja depende do fluxo do BotConversa; sem ele, a loja só vê no painel (sem aviso sonoro/e-mail).
-6. Painel com senha única (sem registro de quem confirmou).
-7. Envio do formulário de orçamento por e-mail (hoje vai para o log) e baixa de estoque são fora do escopo atual.
+1. **Preços do pedido.** `/api/retirada` aceita o preço enviado pelo carrinho (`app/api/retirada/route.ts`). O servidor deveria buscar o preço no catálogo pelo código e usar o dele; opcionalmente checar estoque. Hoje o painel só avisa "conferir preço e estoque".
+2. **Botão "Excluir conta" no painel.** A Política de Privacidade promete exclusão a pedido; hoje seria manual no `contas.json`. Backend: `DELETE` da conta e remoção do `contaId` dos pedidos; site: ação no painel com confirmação.
+3. **Testes que faltaram:** celular de verdade (os testes foram em janelas simuladas), clique em "Carregar mais" no painel, 409 por interface no painel, abertura real do WhatsApp a partir do painel, `/api/retirada` sem `PEDIDOS_API_URL` (503) por execução, página do pedido em 768 px.
+4. Notificação de pedido novo para a loja depende do fluxo do BotConversa; sem ele, a loja só vê no painel (sem aviso sonoro/e-mail).
+5. Painel com senha única (sem registro de quem confirmou).
+6. Envio do formulário de orçamento por e-mail (hoje vai para o log) e baixa de estoque são fora do escopo atual.
+
+**Concluído:** limites de tentativa movidos para `/api/limites` no backend da Discloud. As políticas e os valores são fixos no backend; reiniciar o processo apaga as janelas em andamento. Plano e validação: `docs/plano-limites.md`.
 
 ## 6. Pendências que dependem de decisões ou dados da Multsystems
 

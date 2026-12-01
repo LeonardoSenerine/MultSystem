@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { enviarParaBotConversa, normalizarTelefone, urlDoSite } from "@/lib/botconversa";
 import { montarEdicao } from "@/lib/edicao-pedido";
+import { limiteBloqueado, registrarLimite } from "@/lib/limite-api";
 import { ErroPedidosApi, buscarPedido, editarPedidoNoBackend, idValido, retiradaConfigurada } from "@/lib/pedidos-api";
 
 const edicaoSchema = z.object({
@@ -13,23 +14,6 @@ const edicaoSchema = z.object({
   retirada: z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), tipo: z.enum(["proximo-dia-util", "escolhido"]) }).optional(),
   observacao: z.string().trim().max(500).optional(),
 });
-
-// Limite de tentativas ERRADAS dos 4 dígitos: 5 por pedido a cada 10 minutos (na memória, melhor esforço).
-const JANELA_MS = 10 * 60_000;
-const MAXIMO_ERROS = 5;
-const errosPorPedido = new Map<string, number[]>();
-
-const errosRecentes = (id: string) => {
-  const agora = Date.now();
-  const recentes = (errosPorPedido.get(id) ?? []).filter((t) => agora - t < JANELA_MS);
-  if (recentes.length) errosPorPedido.set(id, recentes);
-  else errosPorPedido.delete(id);
-  return recentes;
-};
-const registrarErro = (id: string) => {
-  errosPorPedido.set(id, [...errosRecentes(id), Date.now()]);
-  if (errosPorPedido.size > 5000) for (const chave of errosPorPedido.keys()) errosRecentes(chave);
-};
 
 const ultimos4 = (whatsapp: string) => whatsapp.replace(/\D/g, "").slice(-4);
 
@@ -55,13 +39,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!resultado.success) return Response.json({ ok: false, erro: "invalido" }, { status: 422 });
   const { digitos, itens, retirada, observacao } = resultado.data;
 
-  if (errosRecentes(id).length >= MAXIMO_ERROS) return Response.json({ ok: false, erro: "muitas-tentativas" }, { status: 429 });
+  try {
+    if (await limiteBloqueado("editar-pedido", id)) return Response.json({ ok: false, erro: "muitas-tentativas" }, { status: 429 });
+  } catch (erro) {
+    console.error("[retirada] falha ao consultar limite de edição", erro instanceof ErroPedidosApi ? `${erro.status} ${erro.message}` : "erro inesperado");
+    return Response.json({ ok: false, erro: "falha" }, { status: 502 });
+  }
 
   try {
     const atual = await buscarPedido(id);
     if (!atual) return Response.json({ ok: false, erro: "nao-encontrado" }, { status: 404 });
     if (digitos !== ultimos4(atual.cliente.whatsapp)) {
-      registrarErro(id);
+      await registrarLimite("editar-pedido", id);
       return Response.json({ ok: false, erro: "digitos" }, { status: 403 });
     }
     if (atual.status !== "aguardando" && atual.status !== "confirmado") return Response.json({ ok: false, erro: "estado" }, { status: 409 });

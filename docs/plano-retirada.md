@@ -98,7 +98,7 @@ Antes de escrever código, leia os guias em `node_modules/next/dist/docs/`. Este
 - `POST` valida com zod, no mesmo padrão de `app/api/carrinho/route.ts`. Os preços vêm do cliente; anote no pedido que serão conferidos na loja.
 - Cria o pedido no backend e devolve `{ id, codigo, aviso }`.
 - Avisa a loja: `enviarParaBotConversa({ tipo: "retirada", ... })`. Acrescente `"retirada"` ao `TipoEvento`.
-- Limite simples por IP: até 5 pedidos a cada 10 min, em memória, como o `deveEnviar`.
+- Limite por IP: até 5 pedidos a cada 10 min, contado pelo backend da Discloud.
 
 `app/pedido/[id]/page.tsx`
 - Acompanhamento do cliente.

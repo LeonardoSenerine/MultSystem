@@ -2,6 +2,7 @@ import { z } from "zod";
 import { enviarParaBotConversa, normalizarTelefone, urlDoSite } from "@/lib/botconversa";
 import { contaDaRota } from "@/lib/conta-auth";
 import { formatarWhatsapp } from "@/lib/conta-regras";
+import { consumirLimite } from "@/lib/limite-api";
 import { ErroPedidosApi, criarPedido, retiradaConfigurada } from "@/lib/pedidos-api";
 import { avisoDoPedido, dataDeRetiradaValida } from "@/lib/retirada";
 
@@ -28,24 +29,6 @@ const retiradaSchema = z.object({
   /** O cliente marcou "Autorizo a Multsystems a falar comigo pelo WhatsApp sobre este pedido". */
   aceite: z.literal(true),
 });
-
-// Limite simples por IP: até 5 pedidos a cada 10 minutos. Fica na memória do servidor (melhor esforço, como o `deveEnviar`).
-const JANELA_MS = 10 * 60_000;
-const MAXIMO = 5;
-const pedidosPorIp = new Map<string, number[]>();
-
-function passouDoLimite(ip: string) {
-  const agora = Date.now();
-  const recentes = (pedidosPorIp.get(ip) ?? []).filter((t) => agora - t < JANELA_MS);
-  if (recentes.length >= MAXIMO) {
-    pedidosPorIp.set(ip, recentes);
-    return true;
-  }
-  pedidosPorIp.set(ip, [...recentes, agora]);
-  // Não deixa o mapa crescer para sempre.
-  if (pedidosPorIp.size > 5000) for (const [chave, tempos] of pedidosPorIp) if (tempos.every((t) => agora - t >= JANELA_MS)) pedidosPorIp.delete(chave);
-  return false;
-}
 
 /**
  * POST /api/retirada: cria o pedido de retirada na loja no backend e avisa a loja pelo BotConversa.
@@ -78,7 +61,12 @@ export async function POST(request: Request) {
   if (!dataDeRetiradaValida(retirada.data, agora)) return Response.json({ ok: false, erro: "data" }, { status: 422 });
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
-  if (passouDoLimite(ip)) return Response.json({ ok: false, erro: "muitos-pedidos" }, { status: 429 });
+  try {
+    if (!(await consumirLimite("retirada-ip", ip))) return Response.json({ ok: false, erro: "muitos-pedidos" }, { status: 429 });
+  } catch (erro) {
+    console.error("[retirada] falha ao consultar limite de tentativas", erro instanceof ErroPedidosApi ? `${erro.status} ${erro.message}` : "erro inesperado");
+    return Response.json({ ok: false, erro: "falha" }, { status: 502 });
+  }
   const aviso = avisoDoPedido(agora);
 
   let pedido;

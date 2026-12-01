@@ -131,7 +131,7 @@ Não é git. Copie os originais para `scratchpad\backup-backend-dia\` antes de e
   - Ele **não** pode acrescentar produtos novos nem trocar o nome ou o WhatsApp; para isso, fala com a loja.
 - **O que a loja pode mudar:** tudo o que o cliente pode, mais o nome e o WhatsApp do cliente.
 - **Preços:** os itens que ficam mantêm o preço gravado no pedido. O total é recalculado no backend.
-- **Proteção da edição do cliente:** o link `/pedido/[id]` já é secreto (id aleatório de 16 bytes). Para editar, o cliente também digita os **4 últimos dígitos do WhatsApp** do pedido. A rota confere, com limite de 5 tentativas por pedido a cada 10 min (em memória). Errou: "Os números não conferem."
+- **Proteção da edição do cliente:** o link `/pedido/[id]` já é secreto (id aleatório de 16 bytes). Para editar, o cliente também digita os **4 últimos dígitos do WhatsApp** do pedido. A rota confere, com limite de 5 tentativas erradas por pedido a cada 10 min, contado pelo backend. Errou: "Os números não conferem."
 - **Histórico:** cada edição entra no `historico` como `{ status: <atual>, em, evento: "editado", por: "cliente" | "loja", resumo: "Quantidade de Mouse: 2 → 1; dia: 25/11 → 26/11" }`. O resumo vem pronto do site, e o backend limita o tamanho.
 - **Edição do cliente depois de confirmar:**
   - o pedido ganha `editadoPeloClienteEm` (data e hora);
