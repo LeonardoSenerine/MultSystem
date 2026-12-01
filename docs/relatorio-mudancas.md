@@ -3,7 +3,7 @@
 **Projeto:** site da Multsystems (Itatiba/SP). **Período:** 17/11/2026 a 01/12/2026 (47 commits).
 **Ponto de partida:** o site novo, em Next.js, entregue no primeiro commit (17/11/2026, 196 arquivos, cerca de 19.400 linhas). Este relatório cobre **tudo o que foi feito depois dele**.
 
-> Estado atual: tudo está no computador (12 commits locais) e **ainda não foi publicado**. O backend novo também não está na Discloud. O que falta para ir ao ar está em `docs/pendencias.md` e o passo a passo em `docs/publicacao.md`.
+> Estado atual: tudo está no computador (todos os commits da retirada em diante são locais, sem push) e **ainda não foi publicado**. O backend novo também não está na Discloud. O que falta para ir ao ar está em `docs/pendencias.md` e o passo a passo em `docs/publicacao.md`.
 
 ## 1. Em números
 
