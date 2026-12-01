@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Package, ShoppingCart, Trash2 } from "lucide-react";
+import { Heart, Package, ShoppingCart, Store, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAtualizarPrecos } from "@/components/carrinho/AtualizarPrecos";
 import { ControleCarrinho } from "@/components/carrinho/ControleCarrinho";
 import { FotoProduto } from "@/components/catalogo/FotoProduto";
 import { WhatsAppIcon } from "@/components/icones-marca";
 import { ContatoCarrinho } from "@/components/carrinho/ContatoCarrinho";
-import { RetirarNaLoja, type PedidoFeito } from "@/components/carrinho/RetirarNaLoja";
-import { SucessoRetirada } from "@/components/carrinho/SucessoRetirada";
+import { ParecidosCarrinho } from "@/components/carrinho/ParecidosCarrinho";
 import { ListasSalvas } from "@/components/carrinho/ListasSalvas";
 import { SalvarLista } from "@/components/carrinho/SalvarLista";
 import { avisarCarrinhoFinalizado } from "@/components/carrinho/SincronizarCarrinho";
@@ -74,7 +73,6 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const cadastro = useCadastro();
   const meusPedidos = useMeusPedidos();
   const [mudouPreco, setMudouPreco] = useState(false);
-  const [pedidoFeito, setPedidoFeito] = useState<PedidoFeito | null>(null);
   const { ref: listaRef, saindo, remover } = useListaAnimada<HTMLUListElement>(itens.length);
 
   useAtualizarPrecos(
@@ -88,9 +86,6 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
   const total = totalDoCarrinho(itens);
   const unidades = unidadesNoCarrinho(itens);
   const hidratado = useHidratado();
-
-  // Pedido de retirada enviado: o carrinho já foi esvaziado, e a tela de sucesso toma o lugar da lista.
-  if (pedidoFeito) return <SucessoRetirada pedido={pedidoFeito} whatsapp={whatsapp} />;
 
   if (!hidratado) return <div aria-busy="true" aria-label="Carregando" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />;
 
@@ -280,7 +275,13 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
         )}
 
         <div className="mt-5 grid gap-3">
-          <RetirarNaLoja itens={itens} aoConcluir={setPedidoFeito} />
+          <Link
+            href="/carrinho/retirada"
+            className="inline-flex min-h-13 items-center justify-center gap-2 rounded-btn bg-brand px-5 text-body font-bold text-white transition-[background-color,transform] hover:bg-[#263b73] active:scale-[0.98]"
+          >
+            <Store aria-hidden className="size-5" />
+            Retirar na loja
+          </Link>
           <a
             href={whatsappHref}
             target="_blank"
@@ -326,6 +327,7 @@ export function PaginaCarrinho({ whatsapp }: { whatsapp: string }) {
       {/* Sugestões e listas salvas: depois do resumo no celular, embaixo da lista no desktop. */}
       <div className="min-w-0 lg:col-start-1 lg:row-start-2">
         <SugestoesCarrinho />
+        <ParecidosCarrinho />
         <ListasSalvas />
       </div>
     </div>

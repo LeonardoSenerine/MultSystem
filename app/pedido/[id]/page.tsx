@@ -10,6 +10,7 @@ import { BarraDoPedido } from "@/components/pedido/BarraDoPedido";
 import { BotaoContatoPedido } from "@/components/pedido/BotaoContatoPedido";
 import { CopiarCodigo } from "@/components/pedido/CopiarCodigo";
 import { LinhaDoTempo } from "@/components/pedido/LinhaDoTempo";
+import { PedidoEnviado } from "@/components/pedido/PedidoEnviado";
 import { EditarPedido } from "@/components/pedido/EditarPedido";
 import { HistoricoDoPedido } from "@/components/pedido/HistoricoDoPedido";
 import { RegistrarPedido } from "@/components/pedido/RegistrarPedido";
@@ -61,9 +62,10 @@ export const metadata: Metadata = {
 // cabeçalho do site (que lê o endereço) espera o pedido do usuário. É uma página dinâmica de propósito.
 export const instant = false;
 
-async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
+async function Conteudo({ params, searchParams }: Pick<PageProps<"/pedido/[id]">, "params" | "searchParams">) {
   await connection();
   const { id } = await params;
+  const { novo } = await searchParams;
   const contato = getContato();
 
   if (!retiradaConfigurada()) {
@@ -98,6 +100,12 @@ async function Conteudo({ params }: Pick<PageProps<"/pedido/[id]">, "params">) {
       {/* Com o pedido em andamento, a página se atualiza sozinha a cada 60 s para mostrar a mudança de estado. */}
       {emAndamento && <AtualizarSozinho />}
       <RegistrarPedido id={pedido.id} codigo={pedido.codigo} criadoEm={pedido.criadoEm} />
+
+      {novo === "1" && (
+        <div className="mb-4 lg:mb-6">
+          <PedidoEnviado codigo={pedido.codigo} />
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
         <div className="grid min-w-0 gap-4 lg:gap-6">
@@ -201,7 +209,7 @@ export default function PedidoPage(props: PageProps<"/pedido/[id]">) {
           Acompanhar pedido
         </h1>
         <Suspense fallback={<div aria-busy="true" aria-label="Carregando pedido" className="h-72 animate-pulse rounded-card bg-white/70 ring-1 ring-line" />}>
-          <Conteudo params={props.params} />
+          <Conteudo params={props.params} searchParams={props.searchParams} />
         </Suspense>
       </div>
     </div>

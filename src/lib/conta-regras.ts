@@ -74,5 +74,5 @@ export function normalizarCodigoRecuperacao(texto: string): string | null {
 
 /** Só aceita caminhos internos conhecidos como destino depois de entrar (evita redirecionar para fora do site). */
 export function destinoSeguro(proximo: string | null | undefined, padrao = "/meus-pedidos"): string {
-  return proximo === "/meus-pedidos" || proximo === "/carrinho" || proximo === "/conta" ? proximo : padrao;
+  return proximo === "/meus-pedidos" || proximo === "/carrinho" || proximo === "/carrinho/retirada" || proximo === "/conta" ? proximo : padrao;
 }

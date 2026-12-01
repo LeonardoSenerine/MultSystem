@@ -16,6 +16,7 @@ const necessarios = [
   { nome: "multsystems:favoritos:v1", para: "Guarda os produtos favoritos e o preço do dia em que foram salvos.", dura: "Até você limpar" },
   { nome: "multsystems:listas:v1", para: "Guarda as listas de compra que você salvou.", dura: "Até você limpar" },
   { nome: "multsystems:cadastro:v1", para: "Lembra o contato (WhatsApp e e-mail) que você informou no carrinho, para não pedir de novo.", dura: "Até você trocar ou limpar" },
+  { nome: "multsystems:rascunho-retirada:v1", para: "Guarda o que você já digitou no pedido de retirada (sem a autorização), para não perder se a página recarregar.", dura: "Até fechar a aba" },
   { nome: "multsystems:promocoes:v1", para: "Lembra que você já se inscreveu para receber promoções e avisos.", dura: "Até você limpar" },
   { nome: "meus-pedidos", para: "Guarda o código e o endereço dos pedidos de retirada feitos neste aparelho, para a página Meus pedidos (sem nome nem telefone).", dura: "Até você tirar da lista ou limpar" },
   { nome: "conta", para: "Mantém você conectado na sua conta. É um cookie de login protegido (httpOnly), enviado só ao nosso servidor. Só existe se você entrar na conta.", dura: "30 dias, ou até você sair" },
