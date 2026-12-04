@@ -3,6 +3,32 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Não anuncia a tecnologia do servidor.
+  poweredByHeader: false,
+  // Cabeçalhos de segurança em todas as páginas. O link do pedido é secreto: o Referrer-Policy impede que ele vá
+  // parar no endereço de origem de outro site.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          // Isola a janela do site de abas abertas por outros sites (e vice-versa).
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          // CSP mínima, sem quebrar scripts: ninguém emoldura o site, sem <base> trocado e sem plugins.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        ],
+      },
+      {
+        // Páginas e respostas de dados do cliente e do painel nunca ficam em cache de navegador ou de proxy.
+        source: "/:rota(painel|conta|pedido|meus-pedidos)/:path*",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+    ];
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 85],

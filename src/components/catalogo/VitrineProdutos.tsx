@@ -160,7 +160,7 @@ export function VitrineProdutos({ capas = {} }: { capas?: Record<string, string>
                       src={capa}
                       alt=""
                       fill
-                      quality={85}
+                      quality={75}
                       preload={i === 0}
                       sizes="(min-width: 1200px) 1152px, 100vw"
                       className="object-cover object-right"

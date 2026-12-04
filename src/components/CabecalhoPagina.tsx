@@ -37,7 +37,7 @@ export function CabecalhoPagina({
           alt=""
           fill
           priority
-          quality={85}
+          quality={75}
           sizes={lado ? "(min-width: 1024px) 68vw, 100vw" : "100vw"}
           className={`object-cover ${lado ? "foto-respira" : ""}`}
           style={{ objectPosition: imagem.posicao ?? "center" }}

@@ -74,7 +74,7 @@ export function Hero() {
             height={1757}
             preload
             fetchPriority="high"
-            quality={85}
+            quality={75}
             sizes="(min-width: 1024px) 580px, (min-width: 768px) 720px, 100vw"
             className="aspect-[2400/1757] h-auto w-full rounded-photo object-cover"
           />

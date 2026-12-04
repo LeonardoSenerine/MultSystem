@@ -590,10 +590,13 @@
   left: 0;
   z-index: 5;
   height: 3px;
-  width: 0;
+  width: 100%;
   border-radius: 9999px;
   background: var(--color-brand);
   opacity: 0;
+  /* Anima por transform (composto na GPU), não por width, para não recalcular layout a cada quadro. */
+  transform: scaleX(0);
+  transform-origin: left;
   transition: opacity 150ms ease-out;
 }
 
@@ -603,8 +606,8 @@
 }
 
 @keyframes barra {
-  0% { width: 0; }
-  100% { width: 88%; }
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(0.88); }
 }
 
 /* Topo com foto na metade direita: a foto nasce do navy por uma máscara longa, entra deslizando e respira devagar. */
